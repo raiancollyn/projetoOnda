@@ -1,11 +1,14 @@
 @inject IConfiguration Configuration
 @inject NavigationManager Navigation
+@inject IHttpContextAccessor HttpContextAccessor
 @{
     var publicUrl = (Configuration["App:PublicUrl"] ?? string.Empty).TrimEnd('/');
     if (string.IsNullOrWhiteSpace(publicUrl))
     {
         publicUrl = Navigation.BaseUri.TrimEnd('/');
     }
+
+    var cspNonce = HttpContextAccessor.HttpContext?.Items["onda.csp-nonce"] as string;
 }
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -47,7 +50,7 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Onda.styles.css"]" />
     <link rel="stylesheet" href="@Assets["theme.css"]" />
-    <ImportMap />
+    <ImportMap nonce="@cspNonce" />
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 </head>
 

@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+const string CspNonceItemKey = "onda.csp-nonce";
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
@@ -180,6 +181,12 @@ app.Use(async (context, next) =>
         connectSources += $" {liveKitConnectSource}";
     }
 
+    // Blazor renders the module import map as an inline script. A per-request
+    // nonce keeps script-src strict without opening the policy to 'unsafe-inline'.
+    var cspNonce = Convert.ToBase64String(
+        System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+    context.Items[CspNonceItemKey] = cspNonce;
+
     var contentSecurityPolicy = string.Join("; ", new[]
     {
         "default-src 'self'",
@@ -187,7 +194,7 @@ app.Use(async (context, next) =>
         "object-src 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
-        "script-src 'self'",
+        $"script-src 'self' 'nonce-{cspNonce}'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "media-src 'self' blob:",
