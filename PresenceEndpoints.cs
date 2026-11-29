@@ -77,7 +77,15 @@ public static class PresenceEndpoints
                 return Results.BadRequest();
             }
 
-            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
+            if (!IsAuthorized(
+                context,
+                rooms,
+                identities,
+                ping.RoomId,
+                ping.GuestId,
+                ping.Token,
+                requireToken,
+                allowCreate: true))
             {
                 return Unauthorized();
             }
@@ -185,7 +193,8 @@ public static class PresenceEndpoints
         string roomId,
         string guestId,
         string? bodyToken,
-        bool requireToken)
+        bool requireToken,
+        bool allowCreate = false)
     {
         var cookieToken = context.Request.Cookies[GuestIdentityStore.CookieName];
         if (!string.IsNullOrWhiteSpace(cookieToken) &&
@@ -197,6 +206,16 @@ public static class PresenceEndpoints
 
         var token = ResolveToken(context, bodyToken);
         if (rooms.IsPresenceTokenValid(roomId, guestId, token))
+        {
+            return true;
+        }
+
+        // The native service keeps its token in memory across app and server
+        // restarts. If the room came back without this participant, it may
+        // re-create itself with the token it already has.
+        if (allowCreate &&
+            !string.IsNullOrWhiteSpace(token) &&
+            rooms.CanCreateNativePresence(roomId, guestId))
         {
             return true;
         }

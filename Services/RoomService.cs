@@ -1053,6 +1053,27 @@ public sealed class RoomService
     }
 
     /// <summary>
+    /// True when the native service may (re)create this participant: the room
+    /// exists and the guest is not present. The call service keeps its presence
+    /// token in memory, so after a process restart (participants are in-memory)
+    /// it can re-adopt the same token instead of being locked out mid-call.
+    /// </summary>
+    public bool CanCreateNativePresence(string? rawCode, string guestId)
+    {
+        var code = InputRules.NormalizeRoomCode(rawCode);
+        if (code is null || string.IsNullOrWhiteSpace(guestId))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            var room = EnsureRoomLocked(code);
+            return room is not null && !room.Participants.ContainsKey(guestId);
+        }
+    }
+
+    /// <summary>
     /// Keeps a participant present while the native call service is publishing audio.
     /// The lease is longer than the normal stale window so a suspended WebView or a
     /// temporary network handover does not remove someone whose microphone is still live.
