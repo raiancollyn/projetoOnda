@@ -58,6 +58,7 @@ const REMOTE_AUDIO_ELEMENT_CLASS = "onda-remote-audio";
 let dotnetRef = null;
 let roomId = "";
 let selfId = "";
+let presenceToken = "";
 let initialized = false;
 let heartbeatTimer = null;
 let visibilityHandler = null;
@@ -128,6 +129,7 @@ export function initialize(ref, room, guestId, config = {}) {
     dotnetRef = ref;
     roomId = room || "";
     selfId = guestId || "";
+    presenceToken = config?.presenceToken || "";
     screenQuality = normalizeScreenQuality(config?.quality);
     cameraQuality = normalizeCameraQuality(config?.cameraQuality);
     peerConnectionConfig = buildPeerConnectionConfig(config?.iceServers);
@@ -273,8 +275,11 @@ function sendHeartbeat() {
 
     fetch("/api/presence/heartbeat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId, guestId: selfId }),
+        headers: {
+            "Content-Type": "application/json",
+            "X-Onda-Presence-Token": presenceToken
+        },
+        body: JSON.stringify({ roomId, guestId: selfId, token: presenceToken }),
         cache: "no-store",
         keepalive: true
     }).catch(() => {
@@ -289,7 +294,7 @@ function sendLeaveBeacon() {
 
     try {
         const body = new Blob(
-            [JSON.stringify({ roomId, guestId: selfId })],
+            [JSON.stringify({ roomId, guestId: selfId, token: presenceToken })],
             { type: "application/json" }
         );
         navigator.sendBeacon("/api/presence/leave", body);

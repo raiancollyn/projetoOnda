@@ -1,3 +1,12 @@
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
+@{
+    var publicUrl = (Configuration["App:PublicUrl"] ?? string.Empty).TrimEnd('/');
+    if (string.IsNullOrWhiteSpace(publicUrl))
+    {
+        publicUrl = Navigation.BaseUri.TrimEnd('/');
+    }
+}
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -16,9 +25,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Onda" />
     <meta property="og:locale" content="pt_BR" />
-    <meta property="og:url" content="https://onda.dpbr.net/" />
-    <meta property="og:image" content="https://onda.dpbr.net/og/onda-share.png?v=1" />
-    <meta property="og:image:secure_url" content="https://onda.dpbr.net/og/onda-share.png?v=1" />
+    <meta property="og:url" content="@(publicUrl + "/")" />
+    <meta property="og:image" content="@(publicUrl + "/og/onda-share.png?v=1")" />
+    <meta property="og:image:secure_url" content="@(publicUrl + "/og/onda-share.png?v=1")" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -26,30 +35,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Onda — conversas que fluem" />
     <meta name="twitter:description" content="Voz, tela e presença no navegador. Crie uma sala e convide quem você quiser." />
-    <meta name="twitter:image" content="https://onda.dpbr.net/og/onda-share.png?v=1" />
+    <meta name="twitter:image" content="@(publicUrl + "/og/onda-share.png?v=1")" />
     <meta name="twitter:image:alt" content="Onda: conversas que fluem. Voz, tela e presença no navegador, no Windows e no Android." />
-    <link rel="image_src" href="https://onda.dpbr.net/og/onda-share.png?v=1" />
+    <link rel="image_src" href="@(publicUrl + "/og/onda-share.png?v=1")" />
     <base href="/" />
-    <script>
-        (() => {
-            const key = "onda.theme";
-            let stored = null;
-            try { stored = localStorage.getItem(key); } catch { }
-            const preference = stored === "light" || stored === "dark" ? stored : "system";
-            const systemDark = window.matchMedia
-                && window.matchMedia("(prefers-color-scheme: dark)").matches;
-            const theme = preference === "system"
-                ? (systemDark ? "dark" : "light")
-                : preference;
-            document.documentElement.dataset.theme = theme;
-            document.documentElement.dataset.themePreference = preference;
-            document.documentElement.style.colorScheme = theme;
-            const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) {
-                meta.setAttribute("content", theme === "dark" ? "#0c1916" : "#f7f3eb");
-            }
-        })();
-    </script>
+    <script src="@Assets["js/theme-init.js"]"></script>
     <ResourcePreloader />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />

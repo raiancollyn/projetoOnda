@@ -1522,7 +1522,7 @@
         }
     }
 
-    async function startNativeCall(url, token, roomId, guestId, presenceUrl, guestName, avatarTone, cameraQuality) {
+    async function startNativeCall(url, token, roomId, guestId, presenceUrl, guestName, avatarTone, cameraQuality, presenceToken) {
         const plugin = nativeMediaPlugin();
         if (!plugin) {
             throw new Error("Ponte nativa de mídia indisponível.");
@@ -1536,7 +1536,8 @@
             presenceUrl,
             guestName,
             avatarTone,
-            cameraQuality
+            cameraQuality,
+            presenceToken
         });
 
         window.setTimeout(() => {
@@ -1948,6 +1949,7 @@
     let presenceHeartbeatTimer = null;
     let presenceHeartbeatRoom = null;
     let presenceHeartbeatGuest = null;
+    let presenceHeartbeatToken = null;
     let visibilityDotNetRef = null;
     let visibilityListenerInstalled = false;
 
@@ -1974,15 +1976,18 @@
         }
         presenceHeartbeatRoom = null;
         presenceHeartbeatGuest = null;
+        presenceHeartbeatToken = null;
     }
 
-    function startPresenceHeartbeat(roomId, guestId) {        stopPresenceHeartbeat();
+    function startPresenceHeartbeat(roomId, guestId, token) {
+        stopPresenceHeartbeat();
         if (!roomId || !guestId) {
             return;
         }
 
         presenceHeartbeatRoom = roomId;
         presenceHeartbeatGuest = guestId;
+        presenceHeartbeatToken = token || null;
         const ping = async () => {
             if (!presenceHeartbeatRoom || !presenceHeartbeatGuest) {
                 return;
@@ -1991,10 +1996,14 @@
             try {
                 await fetch("/api/presence/heartbeat", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Onda-Presence-Token": presenceHeartbeatToken || ""
+                    },
                     body: JSON.stringify({
                         roomId: presenceHeartbeatRoom,
-                        guestId: presenceHeartbeatGuest
+                        guestId: presenceHeartbeatGuest,
+                        token: presenceHeartbeatToken
                     }),
                     keepalive: true
                 });

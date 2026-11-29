@@ -1,16 +1,23 @@
-using Onda.Services;
+﻿using Onda.Services;
 
 namespace Onda;
 
 public static class PresenceEndpoints
 {
-    public sealed record PresencePing(string RoomId, string GuestId);
+    /// <summary>
+    /// Presence secret issued at join time. Native clients cannot send the
+    /// identity cookie, so they authenticate with this header instead.
+    /// </summary>
+    public const string TokenHeader = "X-Onda-Presence-Token";
+
+    public sealed record PresencePing(string RoomId, string GuestId, string? Token = null);
 
     public sealed record NativeMediaPing(
         string RoomId,
         string GuestId,
         string? Name,
-        int AvatarTone);
+        int AvatarTone,
+        string? Token = null);
 
     public sealed record MediaStatePing(
         string RoomId,
@@ -18,29 +25,50 @@ public static class PresenceEndpoints
         bool MicOn,
         bool CameraOn,
         bool ScreenOn,
-        bool ScreenWithAudio);
+        bool ScreenWithAudio,
+        string? Token = null);
 
     public sealed record SpeakingPing(
         string RoomId,
         string GuestId,
-        bool Speaking);
+        bool Speaking,
+        string? Token = null);
 
-    public static IEndpointRouteBuilder MapPresenceEndpoints(this IEndpointRouteBuilder endpoints)
+    /// <param name="requireToken">
+    /// When true, requests without a valid cookie or presence token are refused.
+    /// Keep it off only while native clients older than the token rollout exist.
+    /// </param>
+    public static IEndpointRouteBuilder MapPresenceEndpoints(
+        this IEndpointRouteBuilder endpoints,
+        bool requireToken = true)
     {
-        endpoints.MapPost("/api/presence/heartbeat", (PresencePing? ping, RoomService rooms) =>
+        endpoints.MapPost("/api/presence/heartbeat", (
+            PresencePing? ping,
+            HttpContext context,
+            RoomService rooms,
+            GuestIdentityStore identities) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
                 string.IsNullOrWhiteSpace(ping.GuestId))
             {
                 return Results.BadRequest();
+            }
+
+            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
+            {
+                return Unauthorized();
             }
 
             rooms.Touch(ping.RoomId, ping.GuestId);
             return Results.NoContent();
-        });
+        }).RequireRateLimiting("presence");
 
-        endpoints.MapPost("/api/presence/native", (NativeMediaPing? ping, RoomService rooms) =>
+        endpoints.MapPost("/api/presence/native", (
+            NativeMediaPing? ping,
+            HttpContext context,
+            RoomService rooms,
+            GuestIdentityStore identities) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -49,17 +77,36 @@ public static class PresenceEndpoints
                 return Results.BadRequest();
             }
 
-            rooms.TouchNativeMedia(ping.RoomId, ping.GuestId, ping.Name, ping.AvatarTone);
-            return Results.NoContent();
-        });
+            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
+            {
+                return Unauthorized();
+            }
 
-        endpoints.MapPost("/api/presence/media", (MediaStatePing? ping, RoomService rooms) =>
+            rooms.TouchNativeMedia(
+                ping.RoomId,
+                ping.GuestId,
+                ping.Name,
+                ping.AvatarTone,
+                ResolveToken(context, ping.Token));
+            return Results.NoContent();
+        }).RequireRateLimiting("presence");
+
+        endpoints.MapPost("/api/presence/media", (
+            MediaStatePing? ping,
+            HttpContext context,
+            RoomService rooms,
+            GuestIdentityStore identities) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
                 string.IsNullOrWhiteSpace(ping.GuestId))
             {
                 return Results.BadRequest();
+            }
+
+            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
+            {
+                return Unauthorized();
             }
 
             rooms.UpdateMediaState(
@@ -70,22 +117,35 @@ public static class PresenceEndpoints
                 ping.ScreenOn,
                 ping.ScreenWithAudio);
             return Results.NoContent();
-        });
+        }).RequireRateLimiting("presence");
 
-        endpoints.MapPost("/api/presence/speaking", (SpeakingPing? ping, RoomService rooms) =>
+        endpoints.MapPost("/api/presence/speaking", (
+            SpeakingPing? ping,
+            HttpContext context,
+            RoomService rooms,
+            GuestIdentityStore identities) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
                 string.IsNullOrWhiteSpace(ping.GuestId))
             {
                 return Results.BadRequest();
+            }
+
+            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
+            {
+                return Unauthorized();
             }
 
             rooms.UpdateSpeaking(ping.RoomId, ping.GuestId, ping.Speaking);
             return Results.NoContent();
-        });
+        }).RequireRateLimiting("presence");
 
-        endpoints.MapPost("/api/presence/leave", (PresencePing? ping, RoomService rooms) =>
+        endpoints.MapPost("/api/presence/leave", (
+            PresencePing? ping,
+            HttpContext context,
+            RoomService rooms,
+            GuestIdentityStore identities) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -94,10 +154,56 @@ public static class PresenceEndpoints
                 return Results.BadRequest();
             }
 
+            // Leaving removes someone from the room, so it always needs proof of
+            // identity; the legacy no-token path is not accepted here.
+            if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken: true))
+            {
+                return Unauthorized();
+            }
+
             rooms.LeaveRoom(ping.RoomId, ping.GuestId);
             return Results.NoContent();
-        });
+        }).RequireRateLimiting("presence");
 
         return endpoints;
     }
+
+    private static IResult Unauthorized() =>
+        // A JSON body keeps StatusCodePages from re-executing the 401 as a page.
+        Results.Json(new { error = "presence_unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+
+    private static string? ResolveToken(HttpContext context, string? bodyToken)
+    {
+        var headerToken = context.Request.Headers[TokenHeader].ToString();
+        return string.IsNullOrWhiteSpace(headerToken) ? bodyToken : headerToken;
+    }
+
+    private static bool IsAuthorized(
+        HttpContext context,
+        RoomService rooms,
+        GuestIdentityStore identities,
+        string roomId,
+        string guestId,
+        string? bodyToken,
+        bool requireToken)
+    {
+        var cookieToken = context.Request.Cookies[GuestIdentityStore.CookieName];
+        if (!string.IsNullOrWhiteSpace(cookieToken) &&
+            identities.TryResolve(cookieToken, out var identity))
+        {
+            // A browser may only act for the identity its own cookie represents.
+            return string.Equals(identity.Id, guestId, StringComparison.Ordinal);
+        }
+
+        var token = ResolveToken(context, bodyToken);
+        if (rooms.IsPresenceTokenValid(roomId, guestId, token))
+        {
+            return true;
+        }
+
+        // Transitional path for native builds released before presence tokens.
+        // A request that carries a wrong token is always refused.
+        return !requireToken && string.IsNullOrWhiteSpace(token);
+    }
 }
+

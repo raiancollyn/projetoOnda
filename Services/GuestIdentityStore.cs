@@ -26,6 +26,47 @@ public sealed class GuestIdentityStore
         _time = time;
     }
 
+    public bool TryResolve(string? token, out GuestIdentity identity)
+    {
+        identity = default!;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        if (_identities.TryGetValue(token, out var cached))
+        {
+            identity = cached.ToView();
+            return true;
+        }
+
+        var tokenHash = HashToken(token);
+        PersistedGuestIdentity? persisted;
+        try
+        {
+            persisted = _chatStore.GetGuestIdentity(tokenHash);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (persisted is null)
+        {
+            return false;
+        }
+
+        var state = new GuestIdentityState
+        {
+            Id = persisted.GuestId,
+            Name = persisted.Name,
+            AvatarTone = Math.Clamp(persisted.AvatarTone, 0, GuestSession.AvatarToneCount - 1),
+            TokenHash = tokenHash
+        };
+        identity = _identities.GetOrAdd(token, state).ToView();
+        return true;
+    }
+
     public GuestIdentity CreateForNewToken(out string token)
     {
         token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();

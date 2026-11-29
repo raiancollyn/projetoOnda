@@ -172,6 +172,18 @@ ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 
 Para o modo mesh, use `Media__Provider=Mesh` e configure apenas ICE/TURN. A capacidade do mesh é limitada a 8 pessoas por segurança, mesmo que `Media__MaxParticipants` seja maior.
 
+### Segurança (opcional, recomendado em produção)
+
+```text
+Security__RequirePresenceToken=true
+Security__CspEnforce=true
+Security__TrustForwardedHeaders=true
+```
+
+- `Security__RequirePresenceToken`: passa a recusar heartbeats de presença sem cookie ou token válido. Deixe **desligado** até a versão nova do app Android (0.2.18+) chegar aos usuários; versões antigas enviam presença sem token e ficariam invisíveis durante chamadas nativas.
+- `Security__CspEnforce`: aplica a CSP completa (por padrão ela vai em `Content-Security-Policy-Report-Only`). Ative depois de conferir o console do navegador em produção, com LiveKit e compartilhamento de tela funcionando.
+- `Security__TrustForwardedHeaders`: confia em `X-Forwarded-For/Proto` de qualquer origem. Use apenas quando o app não estiver exposto diretamente (atrás do Caddy/nginx do próprio deploy). No Docker, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` já cobre esse caso.
+
 ## Notas
 
 - O Docker não estava disponível no ambiente onde o código foi desenvolvido; os contêineres e os eggs foram escritos e validados sintaticamente, mas **não puderam ser executados aqui**. A integração LiveKit/TURN no app foi testada localmente com um servidor LiveKit real.

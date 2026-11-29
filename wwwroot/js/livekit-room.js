@@ -47,6 +47,7 @@ let viewerUrl = "";
 let viewerToken = "";
 let roomId = "";
 let selfId = "";
+let presenceToken = "";
 let reconnectInProgress = false;
 let heartbeatTimer = null;
 let visibilityHandler = null;
@@ -249,6 +250,7 @@ export async function initialize(ref, roomCode, guestId, config = {}) {
     dotnetRef = ref;
     roomId = roomCode || "";
     selfId = guestId || "";
+    presenceToken = config?.presenceToken || "";
     viewerMode = Boolean(config?.viewerMode);
     viewerUrl = config?.livekitUrl || "";
     viewerToken = config?.livekitToken || "";
@@ -645,14 +647,17 @@ function removeViewerVisibility() {
 }
 
 function sendHeartbeat() {
-    if (!initialized || !roomId || !selfId) {
+    if (!initialized || !roomId || !selfId || viewerMode) {
         return;
     }
 
     fetch("/api/presence/heartbeat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId, guestId: selfId }),
+        headers: {
+            "Content-Type": "application/json",
+            "X-Onda-Presence-Token": presenceToken
+        },
+        body: JSON.stringify({ roomId, guestId: selfId, token: presenceToken }),
         cache: "no-store",
         keepalive: true
     }).catch(() => {
@@ -661,14 +666,16 @@ function sendHeartbeat() {
 }
 
 function sendLeaveBeacon() {
-    if (!roomId || !selfId) {
+    if (!roomId || !selfId || viewerMode) {
         return;
     }
 
     try {
         navigator.sendBeacon(
             "/api/presence/leave",
-            new Blob([JSON.stringify({ roomId, guestId: selfId })], { type: "application/json" })
+            new Blob(
+                [JSON.stringify({ roomId, guestId: selfId, token: presenceToken })],
+                { type: "application/json" })
         );
     } catch {
         // Stale-presence cleanup is the fallback.

@@ -3,8 +3,11 @@ using Onda.Components;
 using Onda.Models;
 using Onda.Services;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
@@ -29,6 +32,48 @@ builder.Services.AddScoped<GuestSession>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddHostedService<RoomJanitor>();
 builder.Services.AddMemoryCache();
+if (builder.Configuration.GetValue("Security:TrustForwardedHeaders", false))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // Only for deployments behind a reverse proxy you control: this trusts
+        // X-Forwarded-* from any peer, which is how the rate limiter sees the
+        // real client address instead of the proxy's.
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Heartbeats, media/speaking updates and native pings are frequent but small.
+    // The limit is per IP and intentionally generous for shared NAT networks.
+    options.AddPolicy("presence", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 600,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Room-existence checks and download redirects are cheap but should not be
+    // used to enumerate rooms or hammer the GitHub API.
+    options.AddPolicy("api", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddHttpClient("github", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
@@ -42,6 +87,24 @@ app.Logger.LogInformation(
     mediaOptions.EffectiveProvider,
     mediaOptions.EffectiveMaxParticipants,
     mediaOptions.IsLiveKitConfigured ? mediaOptions.LiveKit.Url : "(not configured)");
+
+string? liveKitConnectSource = null;
+if (Uri.TryCreate(mediaOptions.LiveKit.Url, UriKind.Absolute, out var liveKitUri))
+{
+    liveKitConnectSource = $"{liveKitUri.Scheme}://{liveKitUri.Authority}";
+}
+var enforceContentSecurityPolicy = app.Configuration.GetValue("Security:CspEnforce", false);
+var requirePresenceToken = app.Configuration.GetValue("Security:RequirePresenceToken", false);
+if (!requirePresenceToken)
+{
+    app.Logger.LogWarning(
+        "Security:RequirePresenceToken is off: presence requests without a cookie or token are still accepted for legacy native clients. Turn it on after the app update reaches users.");
+}
+
+if (app.Configuration.GetValue("Security:TrustForwardedHeaders", false))
+{
+    app.UseForwardedHeaders();
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -69,6 +132,8 @@ app.Use(async (context, next) =>
             new CookieOptions
             {
                 HttpOnly = true,
+                // Behind a TLS proxy the request is HTTPS once forwarded headers
+                // are honored. Plain-HTTP LAN deployments keep working.
                 Secure = context.Request.IsHttps,
                 SameSite = SameSiteMode.Lax,
                 Path = "/",
@@ -84,11 +149,68 @@ app.UseAntiforgery();
 
 app.Use(async (context, next) =>
 {
-    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    context.Response.Headers["Referrer-Policy"] = "same-origin";
-    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(self), display-capture=(self)";
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["Referrer-Policy"] = "same-origin";
+    headers["Permissions-Policy"] = "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self)";
+    headers["X-Frame-Options"] = "DENY";
+    headers["X-Permitted-Cross-Domain-Policies"] = "none";
+
+    // API responses keep their real status code (401, 429, ...) instead of being
+    // rewritten by the status-code pages into the /not-found HTML page.
+    if (context.Request.Path.StartsWithSegments("/api") &&
+        context.Features.Get<IStatusCodePagesFeature>() is { } statusPages)
+    {
+        statusPages.Enabled = false;
+    }
+
+    var publicOrigin = (app.Configuration["App:PublicUrl"] ?? string.Empty).TrimEnd('/');
+    if (string.IsNullOrWhiteSpace(publicOrigin))
+    {
+        publicOrigin = $"{context.Request.Scheme}://{context.Request.Host}";
+    }
+
+    var socketOrigin = publicOrigin.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        ? $"wss://{publicOrigin["https://".Length..]}"
+        : $"ws://{publicOrigin["http://".Length..]}";
+
+    var connectSources = $"'self' {socketOrigin}";
+    if (!string.IsNullOrWhiteSpace(liveKitConnectSource))
+    {
+        connectSources += $" {liveKitConnectSource}";
+    }
+
+    var contentSecurityPolicy = string.Join("; ", new[]
+    {
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "media-src 'self' blob:",
+        "font-src 'self' data:",
+        $"connect-src {connectSources}",
+        "worker-src 'self' blob:",
+        "manifest-src 'self'"
+    });
+
+    // Enforced subset: safe directives that do not depend on the JS bundle.
+    headers["Content-Security-Policy"] =
+        "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
+
+    // The full policy starts in Report-Only. Set Security__CspEnforce=true after
+    // checking the browser console for violations on the real deployment.
+    headers[enforceContentSecurityPolicy
+        ? "Content-Security-Policy"
+        : "Content-Security-Policy-Report-Only"] = contentSecurityPolicy;
+
     await next();
 });
+
+app.UseRateLimiter();
 
 // Social crawlers do not execute Blazor. Serve a small HTML shell with the
 // room-specific Open Graph data so WhatsApp, Telegram and similar apps can
@@ -153,8 +275,14 @@ app.Use(async (context, next) =>
     var description = room.Participants.Count == 0
         ? "Entre nesta sala do Onda para conversar por voz, compartilhar a tela e trocar mensagens."
         : $"{room.Participants.Count} pessoa{(room.Participants.Count == 1 ? "" : "s")} na sala. Entre pelo link para conversar por voz, compartilhar a tela e trocar mensagens.";
-    var roomUrl = $"https://onda.dpbr.net/sala/{Uri.EscapeDataString(room.Id)}";
-    var imageUrl = "https://onda.dpbr.net/og/onda-share.png?v=1";
+    var publicOrigin = (app.Configuration["App:PublicUrl"] ?? string.Empty).TrimEnd('/');
+    if (string.IsNullOrWhiteSpace(publicOrigin))
+    {
+        publicOrigin = $"{context.Request.Scheme}://{context.Request.Host}";
+    }
+
+    var roomUrl = $"{publicOrigin}/sala/{Uri.EscapeDataString(room.Id)}";
+    var imageUrl = $"{publicOrigin}/og/onda-share.png?v=1";
     var html = $"""
         <!doctype html>
         <html lang="pt-BR">
@@ -206,7 +334,7 @@ app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = staticContentTypes
 });
-app.MapPresenceEndpoints();
+app.MapPresenceEndpoints(requirePresenceToken);
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "ok",
@@ -218,7 +346,7 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapGet("/api/rooms/{code}/exists", (string code, RoomService rooms) =>
 {
     return Results.Ok(new { exists = rooms.RoomExists(code) });
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapGet("/download/android", async (
     IHttpClientFactory httpClientFactory,
@@ -291,7 +419,7 @@ app.MapGet("/download/android", async (
         app.Logger.LogWarning(ex, "Could not resolve the latest Android APK.");
         return Results.Redirect(releasesPage);
     }
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapGet("/download/desktop", async (
     IHttpClientFactory httpClientFactory,
@@ -365,7 +493,7 @@ app.MapGet("/download/desktop", async (
         app.Logger.LogWarning(ex, "Could not resolve the latest desktop installer.");
         return Results.Redirect(releasesPage);
     }
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

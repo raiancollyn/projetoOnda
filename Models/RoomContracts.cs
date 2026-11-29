@@ -92,7 +92,9 @@ public sealed record JoinRoomResult(
     JoinRoomStatus Status,
     string? Error,
     RoomView? Room,
-    RoomBanView? Ban = null);
+    RoomBanView? Ban = null,
+    // Only returned to the guest that joined; never part of RoomView.
+    string? PresenceToken = null);
 
 public sealed record CreateRoomResult(bool Success, string? RoomCode, string? Error);
 

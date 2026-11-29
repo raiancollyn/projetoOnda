@@ -2251,6 +2251,7 @@ else
     private bool _jsReady;
     private bool _nativeMedia;
     private bool _presenceHeartbeatStarted;
+    private string? _presenceToken;
     private bool _presenceRejoinBusy;
     private bool _visibilityListenerInstalled;
     private CancellationTokenSource? _presenceLoopCts;
@@ -2650,7 +2651,7 @@ else
                 _deviceFingerprint);
             if (result.Status == JoinRoomStatus.Success && result.Room is not null)
             {
-                EnterRoom(result.Room);
+                EnterRoom(result);
             }
             else if (result.Status == JoinRoomStatus.Banned)
             {
@@ -2671,10 +2672,16 @@ else
         await Task.CompletedTask;
     }
 
-    private void EnterRoom(RoomView room)
+    private void EnterRoom(JoinRoomResult result)
     {
-        ApplyRoom(room, initial: true);
-        _messages = room.Messages;
+        if (result.Room is null)
+        {
+            return;
+        }
+
+        _presenceToken = result.PresenceToken ?? _presenceToken;
+        ApplyRoom(result.Room, initial: true);
+        _messages = result.Room.Messages;
         _lastMessageId = _messages.Count > 0 ? _messages[^1].Id : null;
         _joined = true;
         _gatePassword = string.Empty;
@@ -3370,7 +3377,7 @@ else
             _presenceHeartbeatStarted = true;
             try
             {
-                await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id);
+                await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id, _presenceToken);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
@@ -3532,7 +3539,8 @@ else
                     })
                     .ToArray(),
                 quality = ToJsQuality(_screenQuality),
-                cameraQuality = ToJsCameraQuality(_cameraQuality)
+                cameraQuality = ToJsCameraQuality(_cameraQuality),
+                presenceToken = _presenceToken
             };
 
             var nativeMobile = false;
@@ -3565,7 +3573,8 @@ else
                         Nav.BaseUri,
                         Guest.Name,
                         Guest.AvatarTone,
-                        ToJsCameraQuality(_cameraQuality));
+                        ToJsCameraQuality(_cameraQuality),
+                        _presenceToken);
                     _nativeMedia = true;
                     _jsReady = true;
                     _ = ApplySelfModerationAsync();
@@ -4080,13 +4089,14 @@ else
                 if (result.Status == JoinRoomStatus.Success && result.Room is not null)
                 {
                     _room = result.Room;
+                    _presenceToken = result.PresenceToken ?? _presenceToken;
                     _self = result.Room.Participants.FirstOrDefault(p => p.Id == Guest.Id);
                     if (_self is not null)
                     {
                         _sessionExpired = false;
                         try
                         {
-                            await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id);
+                            await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id, _presenceToken);
                         }
                         catch (Exception ex) when (ex is JSException or JSDisconnectedException)
                         {
@@ -4249,7 +4259,7 @@ else
         {
             try
             {
-                await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id);
+                await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id, _presenceToken);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException)
             {
@@ -5206,7 +5216,7 @@ else
             var result = Rooms.JoinRoom(Code, Guest.Id, Guest.AvatarTone, Guest.Name, _gatePassword, _deviceFingerprint);
             if (result.Status == JoinRoomStatus.Success && result.Room is not null)
             {
-                EnterRoom(result.Room);
+                EnterRoom(result);
             }
             else if (result.Status == JoinRoomStatus.Banned)
             {
@@ -5246,7 +5256,7 @@ else
             var result = Rooms.JoinRoom(Code, Guest.Id, Guest.AvatarTone, Guest.Name, null, _deviceFingerprint);
             if (result.Status == JoinRoomStatus.Success && result.Room is not null)
             {
-                EnterRoom(result.Room);
+                EnterRoom(result);
             }
             else if (result.Status == JoinRoomStatus.Banned)
             {

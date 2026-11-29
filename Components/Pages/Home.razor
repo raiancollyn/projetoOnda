@@ -612,6 +612,7 @@
     private string _nameDraft = string.Empty;
     private string? _nameError;
     private bool _disposed;
+    private CancellationTokenSource? _lobbyRefreshCts;
 
     protected override void OnInitialized()
     {
@@ -632,9 +633,24 @@
             return;
         }
 
-        _ = InvokeAsync(() =>
+        _lobbyRefreshCts?.Cancel();
+        _lobbyRefreshCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _lobbyRefreshCts = cts;
+
+        _ = InvokeAsync(async () =>
         {
-            if (_disposed)
+            try
+            {
+                // Coalesce bursts of join/leave events from every room.
+                await Task.Delay(300, cts.Token);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+
+            if (_disposed || cts.IsCancellationRequested)
             {
                 return;
             }
@@ -772,6 +788,9 @@
     public void Dispose()
     {
         _disposed = true;
+        _lobbyRefreshCts?.Cancel();
+        _lobbyRefreshCts?.Dispose();
+        _lobbyRefreshCts = null;
         Rooms.LobbyChanged -= HandleLobbyChanged;
     }
 }

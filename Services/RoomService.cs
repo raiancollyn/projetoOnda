@@ -39,10 +39,19 @@ public sealed class RoomService
 
     private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
     private const int MaxHandoffTokens = 500;
+    private const int PasswordAttemptThreshold = 5;
+    private const int ChatWindowSeconds = 10;
+    private const int ChatWindowLimit = 12;
+
+    private static readonly TimeSpan PasswordAttemptWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan PasswordLockoutBase = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan PasswordLockoutMax = TimeSpan.FromMinutes(15);
 
     private readonly object _sync = new();
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HandoffState> _handoffs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PasswordAttemptState> _passwordAttempts =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, ModerationNoticeView>> _notices =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
@@ -530,6 +539,7 @@ public sealed class RoomService
         RoomView? snapshot = null;
         var status = JoinRoomStatus.Success;
         string? error = null;
+        string? presenceToken = null;
         var changed = false;
         var chatChanged = false;
         var now = _time.GetUtcNow();
@@ -595,14 +605,25 @@ public sealed class RoomService
                 }
                 changed = nameChanged || wasEmpty;
                 ClearNoticeLocked(room.Id, guestId);
+                presenceToken = existing.PresenceToken;
                 snapshot = ToViewLocked(room, includeMessages: true);
             }
             else if (room.HasPassword && !string.Equals(room.OwnerId, guestId, StringComparison.Ordinal) && !handoffBypass)
             {
-                if (string.IsNullOrWhiteSpace(password) || !VerifyPassword(password, room))
+                if (IsPasswordLockedLocked(code, now, out var retryAfter))
                 {
                     status = JoinRoomStatus.WrongPassword;
+                    error = $"Muitas tentativas. Tente novamente em {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} segundos.";
+                }
+                else if (string.IsNullOrWhiteSpace(password) || !VerifyPassword(password, room))
+                {
+                    RegisterPasswordFailureLocked(code, now);
+                    status = JoinRoomStatus.WrongPassword;
                     error = "Senha incorreta. Tente novamente.";
+                }
+                else
+                {
+                    ResetPasswordFailuresLocked(code);
                 }
             }
 
@@ -645,8 +666,10 @@ public sealed class RoomService
                         AvatarTone = Math.Clamp(avatarTone, 0, GuestSession.AvatarToneCount - 1),
                         JoinedAt = now,
                         LastSeen = now,
-                        DeviceId = normalizedDeviceId
+                        DeviceId = normalizedDeviceId,
+                        PresenceToken = NewPresenceToken()
                     };
+                    presenceToken = room.Participants[guestId].PresenceToken;
 
                     room.EmptySince = null;
                     PersistEmptySinceLocked(room);
@@ -676,7 +699,7 @@ public sealed class RoomService
             RaiseLobbyChanged();
         }
 
-        return new JoinRoomResult(JoinRoomStatus.Success, null, snapshot);
+        return new JoinRoomResult(JoinRoomStatus.Success, null, snapshot, null, presenceToken);
     }
 
     public void LeaveRoom(string? rawCode, string guestId, bool closeIfEmpty = false)
@@ -908,6 +931,18 @@ public sealed class RoomService
                 return true;
             }
 
+            if (now - participant.ChatWindowStart >= TimeSpan.FromSeconds(ChatWindowSeconds))
+            {
+                participant.ChatWindowStart = now;
+                participant.ChatWindowCount = 0;
+            }
+
+            if (participant.ChatWindowCount >= ChatWindowLimit)
+            {
+                error = "Você está enviando mensagens rápido demais. Aguarde alguns segundos.";
+                return false;
+            }
+
             try
             {
                 _chatStore.AppendMessage(
@@ -926,6 +961,7 @@ public sealed class RoomService
                 return false;
             }
 
+            participant.ChatWindowCount++;
             participant.LastMessageAt = now;
             participant.LastSeen = now;
             room.LastActivityAt = now;
@@ -984,11 +1020,44 @@ public sealed class RoomService
     }
 
     /// <summary>
+    /// True when <paramref name="token"/> is the presence secret issued to this
+    /// participant. Presence endpoints use it for clients that have no identity
+    /// cookie, such as the Android call service.
+    /// </summary>
+    public bool IsPresenceTokenValid(string? rawCode, string guestId, string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(guestId))
+        {
+            return false;
+        }
+
+        var code = InputRules.NormalizeRoomCode(rawCode);
+        if (code is null)
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            if (!_rooms.TryGetValue(code, out var room) ||
+                !room.Participants.TryGetValue(guestId, out var participant) ||
+                string.IsNullOrEmpty(participant.PresenceToken))
+            {
+                return false;
+            }
+
+            return CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(participant.PresenceToken),
+                System.Text.Encoding.UTF8.GetBytes(token));
+        }
+    }
+
+    /// <summary>
     /// Keeps a participant present while the native call service is publishing audio.
     /// The lease is longer than the normal stale window so a suspended WebView or a
     /// temporary network handover does not remove someone whose microphone is still live.
     /// </summary>
-    public void TouchNativeMedia(string? rawCode, string guestId, string? rawName, int avatarTone)
+    public void TouchNativeMedia(string? rawCode, string guestId, string? rawName, int avatarTone, string? presenceToken = null)
     {
         var code = InputRules.NormalizeRoomCode(rawCode);
         if (code is null || string.IsNullOrWhiteSpace(guestId))
@@ -1043,7 +1112,10 @@ public sealed class RoomService
                     AvatarTone = Math.Clamp(avatarTone, 0, GuestSession.AvatarToneCount - 1),
                     JoinedAt = now,
                     LastSeen = now,
-                    NativeMediaActiveUntil = leaseUntil
+                    NativeMediaActiveUntil = leaseUntil,
+                    PresenceToken = string.IsNullOrWhiteSpace(presenceToken)
+                        ? NewPresenceToken()
+                        : presenceToken
                 };
 
                 if (string.Equals(room.OwnerId, guestId, StringComparison.Ordinal))
@@ -1167,6 +1239,17 @@ public sealed class RoomService
             if (expired.Count > 0)
             {
                 lobbyChanged = true;
+            }
+
+            var attemptCutoff = now - PasswordAttemptWindow;
+            foreach (var staleCode in _passwordAttempts
+                .Where(pair =>
+                    pair.Value.LastFailureAt < attemptCutoff &&
+                    (pair.Value.LockedUntil is null || pair.Value.LockedUntil <= now))
+                .Select(pair => pair.Key)
+                .ToArray())
+            {
+                _passwordAttempts.Remove(staleCode);
             }
         }
 
@@ -2078,6 +2161,9 @@ public sealed class RoomService
         return Guid.NewGuid().ToString("N")[..10];
     }
 
+    private static string NewPresenceToken() =>
+        Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+
     private static string HashPassword(string password, string salt)
     {
         var hash = Rfc2898DeriveBytes.Pbkdf2(
@@ -2106,6 +2192,64 @@ public sealed class RoomService
         return CryptographicOperations.FixedTimeEquals(
             System.Text.Encoding.ASCII.GetBytes(computed),
             System.Text.Encoding.ASCII.GetBytes(expected));
+    }
+
+    private bool IsPasswordLockedLocked(string code, DateTimeOffset now, out TimeSpan retryAfter)
+    {
+        retryAfter = TimeSpan.Zero;
+        if (!_passwordAttempts.TryGetValue(code, out var state) || state.LockedUntil is null)
+        {
+            return false;
+        }
+
+        if (state.LockedUntil <= now)
+        {
+            state.LockedUntil = null;
+            state.Failures = 0;
+            return false;
+        }
+
+        retryAfter = state.LockedUntil.Value - now;
+        return true;
+    }
+
+    private void RegisterPasswordFailureLocked(string code, DateTimeOffset now)
+    {
+        if (!_passwordAttempts.TryGetValue(code, out var state))
+        {
+            state = new PasswordAttemptState();
+            _passwordAttempts[code] = state;
+        }
+
+        if (now - state.LastFailureAt > PasswordAttemptWindow)
+        {
+            state.Failures = 0;
+        }
+
+        state.Failures++;
+        state.LastFailureAt = now;
+
+        if (state.Failures >= PasswordAttemptThreshold)
+        {
+            var exponent = Math.Min(state.Failures - PasswordAttemptThreshold, 5);
+            var delay = TimeSpan.FromSeconds(
+                PasswordLockoutBase.TotalSeconds * Math.Pow(2, exponent));
+            if (delay > PasswordLockoutMax)
+            {
+                delay = PasswordLockoutMax;
+            }
+
+            state.LockedUntil = now + delay;
+        }
+    }
+
+    private void ResetPasswordFailuresLocked(string code) => _passwordAttempts.Remove(code);
+
+    private sealed class PasswordAttemptState
+    {
+        public int Failures { get; set; }
+        public DateTimeOffset LastFailureAt { get; set; }
+        public DateTimeOffset? LockedUntil { get; set; }
     }
 
     private sealed class HandoffState
@@ -2139,10 +2283,16 @@ public sealed class RoomService
     {
         public required string Id { get; init; }
         public required string Name { get; set; }
+        // Secret shared with this guest only. Presence endpoints accept it as an
+        // alternative to the identity cookie for clients outside the browser
+        // (the Android call service).
+        public string PresenceToken { get; init; } = string.Empty;
         public int AvatarTone { get; init; }
         public DateTimeOffset JoinedAt { get; init; }
         public DateTimeOffset LastSeen { get; set; }
         public DateTimeOffset LastMessageAt { get; set; }
+        public DateTimeOffset ChatWindowStart { get; set; }
+        public int ChatWindowCount { get; set; }
         public bool MicOn { get; set; }
         public bool CameraOn { get; set; }
         public bool ScreenOn { get; set; }
