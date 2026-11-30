@@ -1,4 +1,6 @@
-﻿using Onda.Services;
+﻿using System.Text;
+using System.Text.Json;
+using Onda.Services;
 
 namespace Onda;
 
@@ -149,12 +151,12 @@ public static class PresenceEndpoints
             return Results.NoContent();
         }).RequireRateLimiting("presence");
 
-        endpoints.MapPost("/api/presence/leave", (
-            PresencePing? ping,
+        endpoints.MapPost("/api/presence/leave", async (
             HttpContext context,
             RoomService rooms,
             GuestIdentityStore identities) =>
         {
+            var ping = await ReadPresencePingAsync(context);
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
                 string.IsNullOrWhiteSpace(ping.GuestId))
@@ -174,6 +176,38 @@ public static class PresenceEndpoints
         }).RequireRateLimiting("presence");
 
         return endpoints;
+    }
+
+    private static readonly JsonSerializerOptions PresenceJsonOptions =
+        new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Reads the leave payload from JSON or from the <c>text/plain</c> body that
+    /// <c>navigator.sendBeacon</c> produces for a Blob with a JSON type.
+    /// </summary>
+    private static async Task<PresencePing?> ReadPresencePingAsync(HttpContext context)
+    {
+        try
+        {
+            if (context.Request.HasJsonContentType())
+            {
+                return await context.Request.ReadFromJsonAsync<PresencePing>();
+            }
+
+            using var reader = new StreamReader(
+                context.Request.Body,
+                Encoding.UTF8,
+                detectEncodingFromByteOrderMarks: false,
+                leaveOpen: true);
+            var body = await reader.ReadToEndAsync(context.RequestAborted);
+            return string.IsNullOrWhiteSpace(body)
+                ? null
+                : JsonSerializer.Deserialize<PresencePing>(body, PresenceJsonOptions);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static IResult Unauthorized() =>
