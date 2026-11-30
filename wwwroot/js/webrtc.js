@@ -1759,6 +1759,7 @@ function closePeer(peerId) {
 
     document.querySelectorAll(`video[data-peer-id="${cssEscape(peerId)}"]`).forEach((video) => {
         video.srcObject = null;
+        video.classList.remove("has-stream");
     });
 }
 
@@ -1921,9 +1922,13 @@ export function syncMediaElements() {
             try {
                 video.srcObject = stream;
                 if (stream) {
-                    video.play().catch(() => {
-                        // The media element is muted, so this is rare.
-                    });
+                    video.play()
+                        .then(() => video.classList.add("has-stream"))
+                        .catch(() => {
+                            // The media element is muted, so this is rare.
+                        });
+                } else {
+                    video.classList.remove("has-stream");
                 }
             } catch {
                 // Element may be in the middle of being replaced.
