@@ -293,11 +293,17 @@ function sendLeaveBeacon() {
     }
 
     try {
-        const body = new Blob(
-            [JSON.stringify({ roomId, guestId: selfId, token: presenceToken })],
-            { type: "application/json" }
-        );
-        navigator.sendBeacon("/api/presence/leave", body);
+        // keepalive deixa a requisição terminar depois que a página fecha.
+        // sendBeacon com Blob seria enviado como text/plain e o endpoint espera JSON.
+        fetch("/api/presence/leave", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roomId, guestId: selfId, token: presenceToken }),
+            keepalive: true,
+            cache: "no-store"
+        }).catch(() => {
+            // O expurgo de presença expirada cobre a falha.
+        });
     } catch {
         // The connection teardown and stale-presence cleanup are the fallback.
     }

@@ -6431,7 +6431,8 @@ else
         {
             await JS.InvokeVoidAsync("onda.stopRoomTab");
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException
+            or ObjectDisposedException or TaskCanceledException)
         {
             // A marca da aba é opcional.
         }

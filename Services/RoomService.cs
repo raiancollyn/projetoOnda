@@ -20,7 +20,12 @@ public sealed class RoomService
     private const int PasswordHashBytes = 32;
     private const int MaxSignalPayloadLength = 262_144;
 
-    public static readonly TimeSpan StaleParticipantAfter = TimeSpan.FromMinutes(5);
+    /// <summary>
+    /// A participant that stops reporting presence for this long is removed by
+    /// the janitor. The browser sends a leave request when the page closes; this
+    /// window is the backstop for crashes and network drops.
+    /// </summary>
+    public static readonly TimeSpan StaleParticipantAfter = TimeSpan.FromMinutes(2);
 
     // The native service owns audio/video independently of the suspended WebView.
     // Keep a long lease so delayed HTTP heartbeats do not remove a live call.
