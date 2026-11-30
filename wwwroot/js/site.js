@@ -1979,6 +1979,118 @@
         presenceHeartbeatToken = null;
     }
 
+    let roomTabTimer = null;
+    let roomTabId = null;
+    let roomTabRoom = null;
+
+    function tabStorageId() {
+        try {
+            let id = sessionStorage.getItem("onda.tab-id");
+            if (!id) {
+                id = window.crypto && typeof crypto.randomUUID === "function"
+                    ? crypto.randomUUID()
+                    : String(Date.now()) + "-" + Math.random().toString(16).slice(2);
+                sessionStorage.setItem("onda.tab-id", id);
+            }
+            return id;
+        } catch {
+            return null;
+        }
+    }
+
+    function roomTabKey(roomId) {
+        return "onda.tab." + roomId;
+    }
+
+    function startRoomTabHeartbeat() {
+        if (roomTabTimer || !roomTabId || !roomTabRoom) {
+            return;
+        }
+
+        const key = roomTabKey(roomTabRoom);
+        roomTabTimer = setInterval(() => {
+            try {
+                localStorage.setItem(key, JSON.stringify({ id: roomTabId, ts: Date.now() }));
+            } catch {
+                // Storage bloqueado: o aviso de segunda aba e opcional.
+            }
+        }, 4000);
+    }
+
+    /**
+     * Registra esta aba para a sala e devolve true quando a mesma sala ja esta
+     * aberta em outra aba deste navegador. As duas abas compartilham o cookie de
+     * identidade, entao microfone, camera e presenca ficam no mesmo participante.
+     */
+    function registerRoomTab(roomId) {
+        stopRoomTab();
+        if (!roomId) {
+            return false;
+        }
+
+        const id = tabStorageId();
+        if (!id) {
+            return false;
+        }
+
+        roomTabId = id;
+        roomTabRoom = roomId;
+
+        let otherTab = false;
+        try {
+            const raw = localStorage.getItem(roomTabKey(roomId));
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                otherTab = Boolean(parsed && parsed.id && parsed.id !== id &&
+                    Date.now() - Number(parsed.ts || 0) < 8000);
+            }
+            localStorage.setItem(roomTabKey(roomId), JSON.stringify({ id, ts: Date.now() }));
+        } catch {
+            // Modo privado ou storage bloqueado: segue sem o aviso.
+        }
+
+        startRoomTabHeartbeat();
+        return otherTab;
+    }
+
+    function stopRoomTab() {
+        if (roomTabTimer) {
+            clearInterval(roomTabTimer);
+            roomTabTimer = null;
+        }
+
+        if (roomTabId && roomTabRoom) {
+            try {
+                const key = roomTabKey(roomTabRoom);
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.id === roomTabId) {
+                        localStorage.removeItem(key);
+                    }
+                }
+            } catch {
+                // Ignora storage bloqueado.
+            }
+        }
+
+        roomTabId = null;
+        roomTabRoom = null;
+    }
+
+    window.addEventListener("pagehide", () => {
+        if (roomTabTimer) {
+            clearInterval(roomTabTimer);
+            roomTabTimer = null;
+        }
+    });
+
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+            startRoomTabHeartbeat();
+        }
+    });
+
     function startPresenceHeartbeat(roomId, guestId, token) {
         stopPresenceHeartbeat();
         if (!roomId || !guestId) {
@@ -3467,6 +3579,8 @@
         getDeviceFingerprint,
         startPresenceHeartbeat,
         stopPresenceHeartbeat,
+        registerRoomTab,
+        stopRoomTab,
         registerVisibilityListener,
         getNotificationSettings,
         saveNotificationSettings,

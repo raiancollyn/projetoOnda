@@ -1197,6 +1197,25 @@ else
     </div>
 </Modal>
 
+<Modal IsOpen="_secondTabWarning"
+       Title="Sala aberta em outra aba"
+       Eyebrow="MESMO USUÁRIO"
+       OnClose="DismissSecondTabWarning">
+    <p class="room-exit-copy">
+        Esta sala já está aberta em outra aba deste navegador. As duas abas compartilham o mesmo
+        usuário, então microfone, câmera e presença aparecem como um participante só e podem
+        ficar em estados diferentes em cada aba.
+    </p>
+    <p class="room-exit-copy">
+        Para entrar como outra pessoa, use uma janela anônima ou outro navegador.
+    </p>
+    <div class="modal-actions modal-actions-end">
+        <button type="button" class="button button-accent" @onclick="DismissSecondTabWarning">
+            Continuar mesmo assim
+        </button>
+    </div>
+</Modal>
+
 <Modal IsOpen="_showAudioRouteDialog"
        Title="Áudio da chamada"
        Eyebrow="CHAMADA"
@@ -2252,6 +2271,8 @@ else
     private bool _nativeMedia;
     private bool _presenceHeartbeatStarted;
     private string? _presenceToken;
+    private bool _secondTabChecked;
+    private bool _secondTabWarning;
     private bool _presenceRejoinBusy;
     private bool _visibilityListenerInstalled;
     private CancellationTokenSource? _presenceLoopCts;
@@ -3465,6 +3486,23 @@ else
         {
             await ReconcilePeersAsync();
             await SyncMediaElementsAsync();
+        }
+
+        if (_joined && !_secondTabChecked && _jsReady)
+        {
+            _secondTabChecked = true;
+            try
+            {
+                _secondTabWarning = await JS.InvokeAsync<bool>("onda.registerRoomTab", Code);
+                if (_secondTabWarning)
+                {
+                    StateHasChanged();
+                }
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+            {
+                // O aviso de segunda aba é opcional.
+            }
         }
 
         if (_scrollChatPending)
@@ -5645,6 +5683,8 @@ else
 
     private void CancelRoomRefresh() => _showRefreshDialog = false;
 
+    private void DismissSecondTabWarning() => _secondTabWarning = false;
+
     private async Task ConfirmRoomRefreshAsync()
     {
         _showRefreshDialog = false;
@@ -6386,6 +6426,15 @@ else
         await DisableRoomExitGuardAsync();
         await ReleaseWakeLockAsync();
         await StopPresenceHeartbeatAsync();
+
+        try
+        {
+            await JS.InvokeVoidAsync("onda.stopRoomTab");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // A marca da aba é opcional.
+        }
 
         if (!preserveNativeCall)
         {
