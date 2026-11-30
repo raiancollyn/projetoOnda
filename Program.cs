@@ -95,7 +95,12 @@ app.Logger.LogInformation(
 string? liveKitConnectSource = null;
 if (Uri.TryCreate(mediaOptions.LiveKit.Url, UriKind.Absolute, out var liveKitUri))
 {
-    liveKitConnectSource = $"{liveKitUri.Scheme}://{liveKitUri.Authority}";
+    // O cliente LiveKit usa o WebSocket e também faz uma validação HTTP no
+    // mesmo host; os dois esquemas precisam estar no connect-src.
+    var liveKitAuthority = liveKitUri.Authority;
+    var liveKitHttpScheme = liveKitUri.Scheme is "wss" or "https" ? "https" : "http";
+    liveKitConnectSource =
+        $"{liveKitUri.Scheme}://{liveKitAuthority} {liveKitHttpScheme}://{liveKitAuthority}";
 }
 var enforceContentSecurityPolicy = app.Configuration.GetValue("Security:CspEnforce", false);
 var requirePresenceToken = app.Configuration.GetValue("Security:RequirePresenceToken", false);
