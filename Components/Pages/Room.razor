@@ -4,6 +4,7 @@
 
 @inject GuestSession Guest
 @inject RoomService Rooms
+@inject PresenceWatchdog PresenceWatchdog
 @inject ToastService Toasts
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -2273,6 +2274,7 @@ else
     private string? _presenceToken;
     private bool _secondTabChecked;
     private bool _secondTabWarning;
+    private string? _joinPassword;
     private bool _presenceRejoinBusy;
     private bool _visibilityListenerInstalled;
     private CancellationTokenSource? _presenceLoopCts;
@@ -2701,6 +2703,10 @@ else
         }
 
         _presenceToken = result.PresenceToken ?? _presenceToken;
+        PresenceWatchdog.Track(Code, Guest.Id);
+        PresenceWatchdog.RestoreRequested -= HandlePresenceRestoreAsync;
+        PresenceWatchdog.RestoreRequested += HandlePresenceRestoreAsync;
+        _joinPassword = string.IsNullOrEmpty(_gatePassword) ? null : _gatePassword;
         ApplyRoom(result.Room, initial: true);
         _messages = result.Room.Messages;
         _lastMessageId = _messages.Count > 0 ? _messages[^1].Id : null;
@@ -3614,6 +3620,7 @@ else
                         ToJsCameraQuality(_cameraQuality),
                         _presenceToken);
                     _nativeMedia = true;
+                    PresenceWatchdog.SetPreserve(true);
                     _jsReady = true;
                     _ = ApplySelfModerationAsync();
 
@@ -3677,6 +3684,7 @@ else
                 catch (Exception ex) when (ex is JSException or JSDisconnectedException)
                 {
                     _nativeMedia = false;
+                    PresenceWatchdog.SetPreserve(false);
                     Toasts.Show(
                         "Não foi possível iniciar a chamada nativa. Continuando pelo navegador.",
                         ToastKind.Error,
@@ -4128,6 +4136,7 @@ else
                 {
                     _room = result.Room;
                     _presenceToken = result.PresenceToken ?? _presenceToken;
+                    PresenceWatchdog.Track(Code, Guest.Id);
                     _self = result.Room.Participants.FirstOrDefault(p => p.Id == Guest.Id);
                     if (_self is not null)
                     {
@@ -5685,6 +5694,43 @@ else
 
     private void DismissSecondTabWarning() => _secondTabWarning = false;
 
+    /// <summary>
+    /// Called when the connection comes back after the presence watchdog already
+    /// removed this guest. Without the rejoin the participant would stay
+    /// invisible for the rest of the circuit.
+    /// </summary>
+    private Task HandlePresenceRestoreAsync() => InvokeAsync(async () =>
+    {
+        if (_disposed || !_joined)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = Rooms.JoinRoom(
+                Code,
+                Guest.Id,
+                Guest.AvatarTone,
+                Guest.Name,
+                _joinPassword,
+                _deviceFingerprint);
+            if (result.Status != JoinRoomStatus.Success || result.Room is null)
+            {
+                return;
+            }
+
+            _presenceToken = result.PresenceToken ?? _presenceToken;
+            ApplyRoom(result.Room, initial: false);
+            await JS.InvokeVoidAsync("onda.startPresenceHeartbeat", Code, Guest.Id, _presenceToken);
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Sem o heartbeat restaurado, recarregar a página resolve.
+        }
+    });
+
     private async Task ConfirmRoomRefreshAsync()
     {
         _showRefreshDialog = false;
@@ -5780,6 +5826,7 @@ else
         }
 
         _nativeMedia = false;
+        PresenceWatchdog.SetPreserve(false);
         try
         {
             await JS.InvokeVoidAsync("onda.stopNativeCall");
@@ -6409,6 +6456,8 @@ else
         }
 
         _disposed = true;
+        PresenceWatchdog.RestoreRequested -= HandlePresenceRestoreAsync;
+        PresenceWatchdog.Detach();
         StopServerPresenceLoop();
         _moderationClockCts?.Cancel();
         _moderationClockCts = null;
