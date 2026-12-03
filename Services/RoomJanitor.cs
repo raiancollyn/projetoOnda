@@ -13,7 +13,16 @@ public sealed class RoomJanitor(RoomService rooms, ILogger<RoomJanitor> logger) 
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                rooms.PurgeStale();
+                try
+                {
+                    rooms.PurgeStale();
+                }
+                catch (Exception ex)
+                {
+                    // Uma falha pontual (banco ocupado, por exemplo) não pode
+                    // desligar o expurgo de presença até o próximo restart.
+                    logger.LogError(ex, "The presence janitor failed on this tick.");
+                }
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

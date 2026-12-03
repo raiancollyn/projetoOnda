@@ -27,6 +27,13 @@ public sealed class RoomService
     /// </summary>
     public static readonly TimeSpan StaleParticipantAfter = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// Nenhum participante sobrevive tanto tempo sem contato direto do cliente
+    /// (heartbeat do navegador ou ping nativo), mesmo que o circuito do Blazor
+    /// continue aberto do lado do servidor.
+    /// </summary>
+    public static readonly TimeSpan ClientPresenceTimeout = TimeSpan.FromMinutes(5);
+
     // The native service owns audio/video independently of the suspended WebView.
     // Keep a long lease so delayed HTTP heartbeats do not remove a live call.
     public static readonly TimeSpan NativeMediaLease = TimeSpan.FromMinutes(30);
@@ -684,6 +691,7 @@ public sealed class RoomService
                         AvatarTone = Math.Clamp(avatarTone, 0, GuestSession.AvatarToneCount - 1),
                         JoinedAt = now,
                         LastSeen = now,
+                        LastClientSeen = now,
                         DeviceId = normalizedDeviceId,
                         PresenceToken = NewPresenceToken()
                     };
@@ -1038,6 +1046,30 @@ public sealed class RoomService
     }
 
     /// <summary>
+    /// Heartbeat vindo do próprio cliente (navegador). Diferente de
+    /// <see cref="Touch"/>, também renova o prazo máximo de presença.
+    /// </summary>
+    public void TouchFromClient(string? rawCode, string guestId)
+    {
+        var code = InputRules.NormalizeRoomCode(rawCode);
+        if (code is null)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            if (_rooms.TryGetValue(code, out var room) &&
+                room.Participants.TryGetValue(guestId, out var participant))
+            {
+                var now = _time.GetUtcNow();
+                participant.LastSeen = now;
+                participant.LastClientSeen = now;
+            }
+        }
+    }
+
+    /// <summary>
     /// True when <paramref name="token"/> is the presence secret issued to this
     /// participant. Presence endpoints use it for clients that have no identity
     /// cookie, such as the Android call service.
@@ -1121,6 +1153,7 @@ public sealed class RoomService
             if (room.Participants.TryGetValue(guestId, out var participant))
             {
                 participant.LastSeen = now;
+                participant.LastClientSeen = now;
                 participant.NativeMediaActiveUntil = leaseUntil;
                 if (room.EmptySince is not null)
                 {
@@ -1151,6 +1184,7 @@ public sealed class RoomService
                     AvatarTone = Math.Clamp(avatarTone, 0, GuestSession.AvatarToneCount - 1),
                     JoinedAt = now,
                     LastSeen = now,
+                    LastClientSeen = now,
                     NativeMediaActiveUntil = leaseUntil,
                     PresenceToken = string.IsNullOrWhiteSpace(presenceToken)
                         ? NewPresenceToken()
@@ -1214,7 +1248,8 @@ public sealed class RoomService
                 var stale = room.Participants.Values
                     .Where(p =>
                         (p.NativeMediaActiveUntil is null || p.NativeMediaActiveUntil <= now) &&
-                        now - p.LastSeen > StaleParticipantAfter)
+                        (now - p.LastSeen > StaleParticipantAfter ||
+                         now - p.LastClientSeen > ClientPresenceTimeout))
                     .ToArray();
 
                 if (stale.Length == 0)
@@ -1224,6 +1259,12 @@ public sealed class RoomService
 
                 foreach (var participant in stale)
                 {
+                    _logger.LogInformation(
+                        "Removing stale presence for {Guest} in {Room} (seen {SeenSeconds}s ago, client {ClientSeconds}s ago).",
+                        participant.Id,
+                        room.Id,
+                        (int)(now - participant.LastSeen).TotalSeconds,
+                        (int)(now - participant.LastClientSeen).TotalSeconds);
                     room.Participants.Remove(participant.Id);
                     EndVisitLocked(room, participant.Id, now);
                 }
@@ -2408,6 +2449,7 @@ public sealed class RoomService
         public int AvatarTone { get; init; }
         public DateTimeOffset JoinedAt { get; init; }
         public DateTimeOffset LastSeen { get; set; }
+        public DateTimeOffset LastClientSeen { get; set; }
         public DateTimeOffset LastMessageAt { get; set; }
         public DateTimeOffset ChatWindowStart { get; set; }
         public int ChatWindowCount { get; set; }

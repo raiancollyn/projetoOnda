@@ -62,7 +62,7 @@ public static class PresenceEndpoints
                 return Unauthorized();
             }
 
-            rooms.Touch(ping.RoomId, ping.GuestId);
+            rooms.TouchFromClient(ping.RoomId, ping.GuestId);
             return Results.NoContent();
         }).RequireRateLimiting("presence");
 
