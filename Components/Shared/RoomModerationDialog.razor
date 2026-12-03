@@ -1,0 +1,73 @@
+@using Onda.Models
+
+<Modal IsOpen="IsOpen"
+       Title="@(Notice?.Kind == "ban" ? "Você foi banido" : "Você foi expulso")"
+       Eyebrow="AVISO DA SALA"
+       Dismissible="false"
+       OnClose="CloseAsync">
+    <div class="moderation-notice">
+        <span class="moderation-notice-icon">
+            <Icon Name="@(Notice?.Kind == "ban" ? "shield" : "phone-off")" Size="26" />
+        </span>
+        <p>
+            @if (Notice?.Kind == "ban")
+            {
+                <text>O administrador removeu seu acesso a esta sala.</text>
+            }
+            else
+            {
+                <text>O administrador encerrou sua participação nesta sala.</text>
+            }
+        </p>
+        @if (!string.IsNullOrWhiteSpace(Notice?.Reason))
+        {
+            <div class="moderation-notice-detail">
+                <span>Motivo</span>
+                <strong>@Notice!.Reason</strong>
+            </div>
+        }
+        @if (Notice is { Kind: "ban" })
+        {
+            <div class="moderation-notice-detail">
+                <span>Duração</span>
+                <strong>@BanDurationLabel(Notice.Until, Notice.Permanent)</strong>
+            </div>
+        }
+    </div>
+    <div class="modal-actions modal-actions-end">
+        <button type="button" class="button button-primary" @onclick="CloseAsync">
+            Voltar ao início
+        </button>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public ModerationNoticeView? Notice { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private static string BanDurationLabel(DateTimeOffset? expiresAt, bool permanent)
+    {
+        if (permanent || expiresAt is null)
+        {
+            return "Permanente";
+        }
+
+        var remaining = expiresAt.Value - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            return "Expirado";
+        }
+        if (remaining.TotalDays >= 1)
+        {
+            return $"{(int)remaining.TotalDays} dia(s) restante(s)";
+        }
+        if (remaining.TotalHours >= 1)
+        {
+            return $"{(int)remaining.TotalHours} hora(s) restante(s)";
+        }
+        return $"{Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes))} minuto(s) restante(s)";
+    }
+}

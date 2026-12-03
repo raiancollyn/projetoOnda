@@ -1,0 +1,72 @@
+.room-loading-page {
+    color-scheme: dark;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(circle at 48% 35%, rgba(205, 242, 124, 0.12), transparent 30%),
+        var(--forest);
+    color: var(--cream);
+}
+
+.room-loading-mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.room-loading-mark ::deep .brand {
+    transform: scale(1.12);
+}
+
+.room-loading-wave {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 2rem;
+}
+
+.room-loading-wave i {
+    width: 3px;
+    height: 30%;
+    border-radius: 3px;
+    background: var(--lime);
+    animation: room-wave 1s ease-in-out infinite;
+}
+
+.room-loading-wave i:nth-child(2) {
+    animation-delay: -0.16s;
+    height: 60%;
+}
+
+.room-loading-wave i:nth-child(3) {
+    animation-delay: -0.3s;
+    height: 90%;
+}
+
+.room-loading-wave i:nth-child(4) {
+    animation-delay: -0.46s;
+    height: 55%;
+}
+
+.room-loading-wave i:nth-child(5) {
+    animation-delay: -0.62s;
+    height: 35%;
+}
+
+.room-loading-mark p {
+    color: rgba(247, 243, 235, 0.45);
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+}
+
+@keyframes room-wave {
+    0%, 100% {
+        transform: scaleY(0.4);
+    }
+
+    50% {
+        transform: scaleY(1);
+    }
+}

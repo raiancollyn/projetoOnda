@@ -1,0 +1,68 @@
+<Modal IsOpen="IsOpen"
+       Title="Leve o Onda com você"
+       Eyebrow="APLICATIVOS"
+       OnClose="CloseAsync">
+    <div class="room-install-options">
+        @if (ShowMobile) {
+            <a class="room-install-option" href="/download/android">
+                <span class="room-install-option-icon"><Icon Name="smartphone" Size="20" /></span>
+                <span class="room-install-option-copy">
+                    <strong>Instalar aplicativo de celular</strong>
+                    <small>Baixe o APK mais recente e instale no Android.</small>
+                </span>
+                <Icon Name="download" Size="16" />
+            </a>
+        }
+
+        @if (ShowDesktop) {
+            <a class="room-install-option" href="/download/desktop">
+                <span class="room-install-option-icon"><Icon Name="monitor" Size="20" /></span>
+                <span class="room-install-option-copy">
+                    <strong>Instalar aplicativo desktop</strong>
+                    <small>Baixe o instalador mais recente para Windows.</small>
+                </span>
+                <Icon Name="download" Size="16" />
+            </a>
+        }
+
+        @if (ShowWeb) {
+            <button type="button"
+                    class="room-install-option"
+                    data-install-pwa>
+                <span class="room-install-option-icon"><Icon Name="globe" Size="20" /></span>
+                <span class="room-install-option-copy">
+                    <strong>Instalar web app</strong>
+                    <small>Abra o Onda em uma janela própria, sem baixar executável.</small>
+                </span>
+                <Icon Name="download" Size="16" />
+            </button>
+            <span class="room-install-note" data-pwa-note>
+                @(InstallMobile
+                    ? "No celular, use o menu do navegador para adicionar à tela inicial."
+                    : "O navegador mantém o web app atualizado automaticamente.")
+            </span>
+        }
+    </div>
+</Modal>
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public bool ShowMobile { get; set; }
+
+    [Parameter]
+    public bool ShowDesktop { get; set; }
+
+    [Parameter]
+    public bool ShowWeb { get; set; }
+
+    [Parameter]
+    public bool InstallMobile { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

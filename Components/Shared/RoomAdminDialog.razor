@@ -1,0 +1,235 @@
+@using Onda.Models
+
+<Modal IsOpen="IsOpen"
+       Title="@(Target?.Name ?? "Moderar participante")"
+       Eyebrow="ADMINISTRAÇÃO"
+       Wide
+       OnClose="CloseAsync">
+    @if (Target is { } target)
+    {
+        <div class="admin-panel">
+            <section class="admin-section">
+                <div class="admin-section-heading">
+                    <div>
+                        <h3>Permissões</h3>
+                        <p>O bloqueio é aplicado imediatamente na sala.</p>
+                    </div>
+                </div>
+                <div class="admin-block-grid">
+                    <button type="button"
+                            class="admin-block-option @(target.MicBlocked && target.CameraBlocked && target.ScreenBlocked && target.ChatBlocked && target.ScreenAudioBlocked ? "is-on" : null)"
+                            disabled="@Busy"
+                            @onclick="() => ToggleAllBlocksAsync(target)">
+                        <Icon Name="lock" Size="16" />
+                        <span>Bloqueio geral</span>
+                    </button>
+                    <button type="button"
+                            class="admin-block-option @(target.MicBlocked ? "is-on" : null)"
+                            disabled="@Busy"
+                            @onclick="() => SetMicBlockAsync(target)">
+                        <Icon Name="mic-off" Size="16" />
+                        <span>Microfone</span>
+                    </button>
+                    <button type="button"
+                            class="admin-block-option @(target.CameraBlocked ? "is-on" : null)"
+                            disabled="@Busy"
+                            @onclick="() => SetCameraBlockAsync(target)">
+                        <Icon Name="camera-off" Size="16" />
+                        <span>Câmera</span>
+                    </button>
+                    <button type="button"
+                            class="admin-block-option @(target.ScreenBlocked ? "is-on" : null)"
+                            disabled="@Busy"
+                            @onclick="() => SetScreenBlockAsync(target)">
+                        <Icon Name="screen-off" Size="16" />
+                        <span>Tela</span>
+                    </button>
+                    @if (!target.ScreenBlocked)
+                    {
+                        <button type="button"
+                                class="admin-block-option @(target.ScreenAudioBlocked ? "is-on" : null)"
+                                disabled="@Busy"
+                                @onclick="() => SetScreenAudioBlockAsync(target)">
+                            <Icon Name="volume-off" Size="16" />
+                            <span>Som da tela</span>
+                        </button>
+                    }
+                    <button type="button"
+                            class="admin-block-option @(target.ChatBlocked ? "is-on" : null)"
+                            disabled="@Busy"
+                            @onclick="() => SetChatBlockAsync(target)">
+                        <Icon Name="chat" Size="16" />
+                        <span>Chat</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="admin-section">
+                <div class="admin-section-heading">
+                    <div>
+                        <h3>Castigo</h3>
+                        <p>Bloqueia microfone, câmera e tela. O chat continua liberado.</p>
+                    </div>
+                </div>
+                @if (IsPunished)
+                {
+                    <div class="admin-active-punishment">
+                        <span><Icon Name="clock" Size="15" /> Restam @PunishmentRemainingText</span>
+                        <button type="button" class="button button-ghost button-small" disabled="@Busy" @onclick="RemovePunishmentAsync">
+                            Remover castigo
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <div class="admin-inline-form">
+                        <select value="@PunishmentPreset" @onchange="HandlePunishmentPresetAsync" aria-label="Duração do castigo">
+                            <option value="5">5 minutos</option>
+                            <option value="15">15 minutos</option>
+                            <option value="30">30 minutos</option>
+                            <option value="60">1 hora</option>
+                            <option value="1440">1 dia</option>
+                            <option value="custom">Personalizado</option>
+                        </select>
+                        @if (PunishmentPreset == "custom")
+                        {
+                            <input type="number" min="1" max="10080"
+                                   value="@PunishmentCustom"
+                                   @oninput="HandlePunishmentCustomAsync"
+                                   aria-label="Minutos de castigo" />
+                        }
+                        <button type="button" class="button button-primary button-small" disabled="@Busy" @onclick="ApplyPunishmentAsync">
+                            Aplicar castigo
+                        </button>
+                    </div>
+                }
+            </section>
+
+            <section class="admin-section">
+                <div class="admin-section-heading">
+                    <div>
+                        <h3>Expulsar</h3>
+                        <p>A pessoa volta ao início e ainda pode entrar novamente.</p>
+                    </div>
+                </div>
+                <div class="admin-inline-form">
+                    <input type="text" maxlength="300" placeholder="Motivo (opcional)"
+                           value="@KickReason"
+                           @oninput="HandleKickReasonAsync" />
+                    <button type="button" class="button button-ghost button-small" disabled="@Busy" @onclick="KickAsync">
+                        Expulsar
+                    </button>
+                </div>
+            </section>
+
+            <section class="admin-section">
+                <div class="admin-section-heading">
+                    <div>
+                        <h3>Banir</h3>
+                        <p>O motivo é obrigatório. O dispositivo fica registrado enquanto a sala existir.</p>
+                    </div>
+                </div>
+                <div class="admin-inline-form">
+                    <input type="text" maxlength="300" placeholder="Motivo do banimento"
+                           value="@BanReason"
+                           @oninput="HandleBanReasonAsync" />
+                    <select value="@BanPreset" @onchange="HandleBanPresetAsync" aria-label="Duração do banimento">
+                        <option value="60">1 hora</option>
+                        <option value="1440">1 dia</option>
+                        <option value="10080">7 dias</option>
+                        <option value="43200">30 dias</option>
+                        <option value="permanent">Permanente</option>
+                        <option value="custom">Personalizado</option>
+                    </select>
+                    @if (BanPreset == "custom")
+                    {
+                        <input type="number" min="1" max="525600"
+                               value="@BanCustom"
+                               @oninput="HandleBanCustomAsync"
+                               aria-label="Minutos de banimento" />
+                    }
+                    <button type="button" class="button button-danger button-small" disabled="@Busy" @onclick="BanAsync">
+                        Banir
+                    </button>
+                </div>
+            </section>
+
+            <section class="admin-section">
+                <div class="admin-section-heading">
+                    <div>
+                        <h3>Administração</h3>
+                        <p>Passe o cargo para outra pessoa da sala.</p>
+                    </div>
+                </div>
+                <button type="button" class="button button-ghost button-small" disabled="@Busy" @onclick="TransferOwnershipAsync">
+                    <Icon Name="crown" Size="15" /> Passar administração
+                </button>
+            </section>
+
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <p class="admin-error" role="alert">@Error</p>
+            }
+        </div>
+    }
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public ParticipantView? Target { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool IsPunished { get; set; }
+    [Parameter] public string PunishmentRemainingText { get; set; } = string.Empty;
+    [Parameter] public string PunishmentPreset { get; set; } = "15";
+    [Parameter] public EventCallback<string> PunishmentPresetChanged { get; set; }
+    [Parameter] public string PunishmentCustom { get; set; } = "15";
+    [Parameter] public EventCallback<string> PunishmentCustomChanged { get; set; }
+    [Parameter] public string KickReason { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> KickReasonChanged { get; set; }
+    [Parameter] public string BanReason { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> BanReasonChanged { get; set; }
+    [Parameter] public string BanPreset { get; set; } = "60";
+    [Parameter] public EventCallback<string> BanPresetChanged { get; set; }
+    [Parameter] public string BanCustom { get; set; } = "60";
+    [Parameter] public EventCallback<string> BanCustomChanged { get; set; }
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public EventCallback<ParticipantView> OnToggleAllBlocks { get; set; }
+    [Parameter] public EventCallback<ParticipantView> OnSetMicBlock { get; set; }
+    [Parameter] public EventCallback<ParticipantView> OnSetCameraBlock { get; set; }
+    [Parameter] public EventCallback<ParticipantView> OnSetScreenBlock { get; set; }
+    [Parameter] public EventCallback<ParticipantView> OnSetScreenAudioBlock { get; set; }
+    [Parameter] public EventCallback<ParticipantView> OnSetChatBlock { get; set; }
+    [Parameter] public EventCallback OnRemovePunishment { get; set; }
+    [Parameter] public EventCallback OnApplyPunishment { get; set; }
+    [Parameter] public EventCallback OnKick { get; set; }
+    [Parameter] public EventCallback OnBan { get; set; }
+    [Parameter] public EventCallback OnTransferOwnership { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task ToggleAllBlocksAsync(ParticipantView p) => OnToggleAllBlocks.InvokeAsync(p);
+    private Task SetMicBlockAsync(ParticipantView p) => OnSetMicBlock.InvokeAsync(p);
+    private Task SetCameraBlockAsync(ParticipantView p) => OnSetCameraBlock.InvokeAsync(p);
+    private Task SetScreenBlockAsync(ParticipantView p) => OnSetScreenBlock.InvokeAsync(p);
+    private Task SetScreenAudioBlockAsync(ParticipantView p) => OnSetScreenAudioBlock.InvokeAsync(p);
+    private Task SetChatBlockAsync(ParticipantView p) => OnSetChatBlock.InvokeAsync(p);
+    private Task RemovePunishmentAsync() => OnRemovePunishment.InvokeAsync();
+    private Task ApplyPunishmentAsync() => OnApplyPunishment.InvokeAsync();
+    private Task KickAsync() => OnKick.InvokeAsync();
+    private Task BanAsync() => OnBan.InvokeAsync();
+    private Task TransferOwnershipAsync() => OnTransferOwnership.InvokeAsync();
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task HandlePunishmentPresetAsync(ChangeEventArgs a) =>
+        PunishmentPresetChanged.InvokeAsync(a.Value?.ToString() ?? "15");
+    private Task HandlePunishmentCustomAsync(ChangeEventArgs a) =>
+        PunishmentCustomChanged.InvokeAsync(a.Value?.ToString() ?? "15");
+    private Task HandleKickReasonAsync(ChangeEventArgs a) =>
+        KickReasonChanged.InvokeAsync(a.Value?.ToString() ?? string.Empty);
+    private Task HandleBanReasonAsync(ChangeEventArgs a) =>
+        BanReasonChanged.InvokeAsync(a.Value?.ToString() ?? string.Empty);
+    private Task HandleBanPresetAsync(ChangeEventArgs a) =>
+        BanPresetChanged.InvokeAsync(a.Value?.ToString() ?? "60");
+    private Task HandleBanCustomAsync(ChangeEventArgs a) =>
+        BanCustomChanged.InvokeAsync(a.Value?.ToString() ?? "60");
+}

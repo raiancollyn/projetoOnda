@@ -1,0 +1,242 @@
+@using Onda.Models
+
+<Modal IsOpen="IsOpen"
+       Title="Áudio da chamada"
+       Eyebrow="CHAMADA"
+       OnClose="CloseAsync">
+    @if (Busy)
+    {
+        <p class="audio-route-loading">Atualizando dispositivos de áudio...</p>
+    }
+    else if (NativeMode)
+    {
+        <div class="audio-route-list">
+            @if (RouteDevices.Count == 0)
+            {
+                <p class="audio-route-loading">Nenhuma rota de áudio disponível.</p>
+            }
+            else
+            {
+                @foreach (var device in RouteDevices)
+                {
+                    <button type="button"
+                            class="audio-route-option @(device.Selected ? "is-selected" : null)"
+                            @onclick="() => SelectRouteAsync(device)"
+                            disabled="@Busy">
+                        <span class="audio-route-icon">
+                            <Icon Name="@(device.Id == "Speakerphone" ? "volume" : "headphones")" Size="19" />
+                        </span>
+                        <span class="audio-route-copy">
+                            <strong>@device.Label</strong>
+                            <small>@(device.Selected ? "Em uso agora" : "Usar esta saída")</small>
+                        </span>
+                        @if (device.Selected)
+                        {
+                            <span class="audio-route-check"><Icon Name="check" Size="15" /></span>
+                        }
+                    </button>
+                }
+            }
+        </div>
+        <div class="audio-volume-row">
+            <Icon Name="volume" Size="16" />
+            <input type="range" min="0" max="100" step="5"
+                   aria-label="Volume da saída"
+                   value="@OutputVolume"
+                   @oninput="HandleOutputVolumeAsync" />
+            <span>@OutputVolume%</span>
+        </div>
+        <div class="audio-settings-section">
+            <div class="audio-settings-heading">
+                <span class="audio-route-icon"><Icon Name="mic" Size="18" /></span>
+                <div>
+                    <strong>Processamento de voz</strong>
+                    <small>Aplicado ao microfone da chamada</small>
+                </div>
+            </div>
+            <label class="camera-toggle-row">
+                <span>
+                    <Icon Name="sparkles" Size="17" />
+                    <span>
+                        <strong>RNNoise</strong>
+                        <small>Cancelamento neural no microfone do celular.</small>
+                    </span>
+                </span>
+                <input type="checkbox"
+                       checked="@NativeRnnoiseEnabled"
+                       @onchange="ToggleNativeRnnoiseAsync"
+                       disabled="@ProcessingBusy"
+                       aria-label="Ativar ou desativar RNNoise" />
+            </label>
+            <p class="field-hint">
+                O cancelamento de eco continua ativo internamente. O RNNoise substitui a
+                supressão de ruído do WebRTC.
+            </p>
+        </div>
+        <p class="quality-note">
+            Conecte o Bluetooth ou o fone com fio antes de abrir esta lista. O volume usa a saída de mídia do Android.
+        </p>
+    }
+    else
+    {
+        <div class="audio-settings-section">
+            <div class="audio-settings-heading">
+                <span class="audio-route-icon"><Icon Name="mic" Size="18" /></span>
+                <div>
+                    <strong>Microfone</strong>
+                    <small>Dispositivo de entrada e ganho</small>
+                </div>
+            </div>
+            @if (InputDevices.Count == 0)
+            {
+                <p class="audio-route-loading">Nenhum microfone encontrado.</p>
+            }
+            else
+            {
+                <select class="text-input audio-select"
+                        aria-label="Dispositivo de entrada"
+                        value="@InputDeviceId"
+                        @onchange="ChangeInputAsync"
+                        disabled="@Busy">
+                    @foreach (var device in InputDevices)
+                    {
+                        <option value="@device.DeviceId" selected="@(device.DeviceId == InputDeviceId)">
+                            @device.Label
+                        </option>
+                    }
+                </select>
+                <div class="audio-volume-row">
+                    <Icon Name="volume-low" Size="16" />
+                    <input type="range" min="0" max="100" step="5"
+                           aria-label="Volume do microfone"
+                           value="@InputVolume"
+                           @oninput="HandleInputVolumeAsync" />
+                    <span>@InputVolume%</span>
+                </div>
+            }
+        </div>
+
+        <div class="audio-settings-section">
+            <div class="audio-settings-heading">
+                <span class="audio-route-icon"><Icon Name="headphones" Size="18" /></span>
+                <div>
+                    <strong>Saída</strong>
+                    <small>Onde você ouve a sala</small>
+                </div>
+            </div>
+            @if (OutputDevices.Count == 0 || !CanSelectOutput)
+            {
+                <p class="audio-route-loading">O navegador está usando a saída padrão do sistema.</p>
+            }
+            else
+            {
+                <select class="text-input audio-select"
+                        aria-label="Dispositivo de saída"
+                        value="@OutputDeviceId"
+                        @onchange="ChangeOutputAsync"
+                        disabled="@Busy">
+                    @foreach (var device in OutputDevices)
+                    {
+                        <option value="@device.DeviceId" selected="@(device.DeviceId == OutputDeviceId)">
+                            @device.Label
+                        </option>
+                    }
+                </select>
+            }
+            <div class="audio-volume-row">
+                <Icon Name="volume" Size="16" />
+                <input type="range" min="0" max="100" step="5"
+                       aria-label="Volume da saída"
+                       value="@OutputVolume"
+                       @oninput="HandleOutputVolumeAsync" />
+                <span>@OutputVolume%</span>
+            </div>
+        </div>
+
+        <div class="audio-settings-section">
+            <div class="audio-settings-heading">
+                <span class="audio-route-icon"><Icon Name="mic" Size="18" /></span>
+                <div>
+                    <strong>Processamento de voz</strong>
+                    <small>Aplicado ao microfone da chamada</small>
+                </div>
+            </div>
+            <label class="camera-toggle-row">
+                <span>
+                    <Icon Name="sparkles" Size="17" />
+                    <span>
+                        <strong>RNNoise (experimental)</strong>
+                        <small>Cancelamento neural no navegador e no app desktop. Funciona no servidor atual.</small>
+                    </span>
+                </span>
+                <input type="checkbox"
+                       checked="@RnnoiseEnabled"
+                       @onchange="ToggleRnnoiseAsync"
+                       disabled="@ProcessingBusy"
+                       aria-label="Ativar ou desativar RNNoise" />
+            </label>
+        </div>
+
+        <p class="quality-note">
+            A troca de dispositivo vale para esta chamada. O ganho do microfone depende do navegador e do sistema operacional.
+        </p>
+    }
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public bool NativeMode { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool ProcessingBusy { get; set; }
+    [Parameter] public IReadOnlyList<NativeAudioDeviceView> RouteDevices { get; set; } = [];
+    [Parameter] public IReadOnlyList<AudioDeviceView> InputDevices { get; set; } = [];
+    [Parameter] public IReadOnlyList<AudioDeviceView> OutputDevices { get; set; } = [];
+    [Parameter] public string InputDeviceId { get; set; } = string.Empty;
+    [Parameter] public string OutputDeviceId { get; set; } = string.Empty;
+    [Parameter] public int InputVolume { get; set; } = 100;
+    [Parameter] public EventCallback<int> InputVolumeChanged { get; set; }
+    [Parameter] public int OutputVolume { get; set; } = 100;
+    [Parameter] public EventCallback<int> OutputVolumeChanged { get; set; }
+    [Parameter] public bool CanSelectOutput { get; set; }
+    [Parameter] public bool NativeRnnoiseEnabled { get; set; }
+    [Parameter] public bool RnnoiseEnabled { get; set; }
+
+    [Parameter] public EventCallback<NativeAudioDeviceView> OnSelectRoute { get; set; }
+    [Parameter] public EventCallback OnApplyInputVolume { get; set; }
+    [Parameter] public EventCallback OnApplyOutputVolume { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnChangeInput { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnChangeOutput { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleNativeRnnoise { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleRnnoise { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task SelectRouteAsync(NativeAudioDeviceView device) => OnSelectRoute.InvokeAsync(device);
+
+    private async Task HandleInputVolumeAsync(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out var value))
+        {
+            return;
+        }
+
+        await InputVolumeChanged.InvokeAsync(value);
+        await OnApplyInputVolume.InvokeAsync();
+    }
+
+    private async Task HandleOutputVolumeAsync(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out var value))
+        {
+            return;
+        }
+
+        await OutputVolumeChanged.InvokeAsync(value);
+        await OnApplyOutputVolume.InvokeAsync();
+    }
+
+    private Task ChangeInputAsync(ChangeEventArgs args) => OnChangeInput.InvokeAsync(args);
+    private Task ChangeOutputAsync(ChangeEventArgs args) => OnChangeOutput.InvokeAsync(args);
+    private Task ToggleNativeRnnoiseAsync(ChangeEventArgs args) => OnToggleNativeRnnoise.InvokeAsync(args);
+    private Task ToggleRnnoiseAsync(ChangeEventArgs args) => OnToggleRnnoise.InvokeAsync(args);
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

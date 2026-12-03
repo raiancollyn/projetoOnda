@@ -1,0 +1,118 @@
+<Modal IsOpen="IsOpen"
+       Title="Notificações"
+       Eyebrow="ALERTAS"
+       OnClose="CloseAsync">
+    <div class="audio-settings-section">
+        <div class="audio-settings-heading">
+            <span class="audio-route-icon"><Icon Name="wave" Size="18" /></span>
+            <div>
+                <strong>Sons da sala</strong>
+                <small>Efeitos sutis durante a chamada</small>
+            </div>
+        </div>
+        <label class="camera-toggle-row">
+            <span>
+                <Icon Name="user-plus" Size="17" />
+                <span>
+                    <strong>Entrada de participante</strong>
+                    <small>Toca quando alguém entra na sala.</small>
+                </span>
+            </span>
+            <input type="checkbox"
+                   checked="@JoinSoundEnabled"
+                   @onchange="ToggleJoinAsync"
+                   disabled="@Busy"
+                   aria-label="Ativar som de entrada de participante" />
+        </label>
+        <label class="camera-toggle-row">
+            <span>
+                <Icon Name="arrow-left" Size="17" />
+                <span>
+                    <strong>Saída de participante</strong>
+                    <small>Toca quando alguém sai da sala.</small>
+                </span>
+            </span>
+            <input type="checkbox"
+                   checked="@LeaveSoundEnabled"
+                   @onchange="ToggleLeaveAsync"
+                   disabled="@Busy"
+                   aria-label="Ativar som de saída de participante" />
+        </label>
+        <label class="camera-toggle-row">
+            <span>
+                <Icon Name="chat" Size="17" />
+                <span>
+                    <strong>Mensagem no chat</strong>
+                    <small>Toca quando outra pessoa envia uma mensagem.</small>
+                </span>
+            </span>
+            <input type="checkbox"
+                   checked="@MessageSoundEnabled"
+                   @onchange="ToggleMessageAsync"
+                   disabled="@Busy"
+                   aria-label="Ativar som de mensagem no chat" />
+        </label>
+    </div>
+
+    <div class="audio-settings-section">
+        <div class="audio-settings-heading">
+            <span class="audio-route-icon"><Icon Name="bell" Size="18" /></span>
+            <div>
+                <strong>Notificações do sistema</strong>
+                <small>Quando o Onda não está em foco</small>
+            </div>
+        </div>
+        <label class="camera-toggle-row">
+            <span>
+                <Icon Name="chat" Size="17" />
+                <span>
+                    <strong>Mensagens no chat</strong>
+                    <small>Mostra o remetente e a mensagem fora da janela.</small>
+                </span>
+            </span>
+            <input type="checkbox"
+                   checked="@ChatNotificationsEnabled"
+                   @onchange="ToggleChatAsync"
+                   disabled="@Busy"
+                   aria-label="Ativar notificações de mensagens no chat" />
+        </label>
+        <p class="quality-note notification-permission-note">
+            O navegador ou aplicativo desktop precisa de permissão para mostrar notificações.
+            No Android, essa opção depende do suporte da WebView.
+        </p>
+    </div>
+
+    <div class="modal-actions modal-actions-end">
+        <div class="modal-buttons">
+            <button type="button" class="button button-ghost" @onclick="TestAsync">
+                <Icon Name="bell" Size="16" /> Testar notificação
+            </button>
+            <button type="button" class="button button-ghost" @onclick="CloseAsync">
+                Fechar
+            </button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public bool JoinSoundEnabled { get; set; }
+    [Parameter] public bool LeaveSoundEnabled { get; set; }
+    [Parameter] public bool MessageSoundEnabled { get; set; }
+    [Parameter] public bool ChatNotificationsEnabled { get; set; }
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleJoin { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleLeave { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleMessage { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleChat { get; set; }
+    [Parameter] public EventCallback OnTest { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task ToggleJoinAsync(ChangeEventArgs args) => OnToggleJoin.InvokeAsync(args);
+    private Task ToggleLeaveAsync(ChangeEventArgs args) => OnToggleLeave.InvokeAsync(args);
+    private Task ToggleMessageAsync(ChangeEventArgs args) => OnToggleMessage.InvokeAsync(args);
+    private Task ToggleChatAsync(ChangeEventArgs args) => OnToggleChat.InvokeAsync(args);
+    private Task TestAsync() => OnTest.InvokeAsync();
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

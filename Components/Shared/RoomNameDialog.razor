@@ -1,0 +1,73 @@
+<Modal IsOpen="IsOpen"
+       Title="Como você quer aparecer?"
+       Eyebrow="SEU NOME"
+       OnClose="CloseAsync">
+    <form class="name-form" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+        <div class="name-preview">
+            <Avatar Name="@(NameDraft.Length > 0 ? NameDraft : GuestName)" Tone="@AvatarTone" Size="56" />
+            <div>
+                <strong>@(NameDraft.Length > 0 ? NameDraft : GuestName)</strong>
+                <span>É assim que os outros vão te ver.</span>
+            </div>
+        </div>
+
+        <label class="field">
+            <span class="field-label">Nome de exibição</span>
+            <input type="text"
+                   class="text-input"
+                   value="@NameDraft"
+                   @oninput="HandleInputAsync"
+                   maxlength="32"
+                   autocomplete="nickname"
+                   aria-label="Nome de exibição" />
+            <span class="field-hint">Seu nome pode ser trocado quando quiser.</span>
+        </label>
+
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="form-error" role="alert"><Icon Name="alert" Size="15" /> @Error</p>
+        }
+
+        <div class="modal-actions modal-actions-end">
+            <div class="modal-buttons">
+                <button type="button" class="button button-ghost" @onclick="CloseAsync">Cancelar</button>
+                <button type="submit" class="button button-primary">
+                    Salvar nome <Icon Name="check" Size="17" />
+                </button>
+            </div>
+        </div>
+    </form>
+</Modal>
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public string GuestName { get; set; } = string.Empty;
+
+    [Parameter]
+    public int AvatarTone { get; set; }
+
+    [Parameter]
+    public string NameDraft { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> NameDraftChanged { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    private Task HandleInputAsync(ChangeEventArgs args) =>
+        NameDraftChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private Task SaveAsync() => OnSave.InvokeAsync();
+}

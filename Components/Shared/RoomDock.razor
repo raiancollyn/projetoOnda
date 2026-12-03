@@ -1,0 +1,177 @@
+@using Onda.Models
+
+<div class="dock">
+    <div class="dock-status" title="Você está na sala">
+        <span class="dock-signal"><i></i><i></i><i></i></span>
+        <span>@(JsReady ? "No ar" : "Conectando")</span>
+    </div>
+
+    <div class="dock-controls">
+        <button type="button"
+                class="dock-control @(LocalMicOn ? "is-on" : "is-off")"
+                @onclick="ToggleMicrophoneAsync"
+                disabled="@(!JsReady || ActionPending is not null || !CanUseMic)"
+                aria-pressed="@(LocalMicOn ? "true" : "false")"
+                aria-label="@(LocalMicOn ? "Silenciar microfone" : HasMic ? "Dessilenciar microfone" : "Permitir microfone")"
+                title="@(!CanUseMic ? "O administrador bloqueou o microfone." : LocalMicOn ? "Silenciar microfone" : HasMic ? "Dessilenciar microfone" : "Permitir microfone")">
+            <span class="dock-control-icon">
+                @if (ActionPending == "mic")
+                {
+                    <span class="dock-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <Icon Name="@(LocalMicOn ? "mic" : "mic-off")" Size="19" />
+                }
+            </span>
+            <span class="dock-control-label">@(LocalMicOn ? "Silenciar" : "Dessilenciar")</span>
+        </button>
+
+        @if (LocalCameraOn && (NativeMedia || CameraDeviceCount > 1 || CameraTorchSupported))
+        {
+            <span class="dock-divider dock-camera-divider" aria-hidden="true"></span>
+        }
+
+        <button type="button"
+                class="dock-control @(LocalCameraOn ? "is-stop" : null)"
+                @onclick="ToggleCameraAsync"
+                disabled="@(!JsReady || ActionPending is not null || !CanUseCamera)"
+                aria-pressed="@(LocalCameraOn ? "true" : "false")"
+                aria-label="@(LocalCameraOn ? "Desligar câmera" : "Ligar câmera")"
+                title="@(!CanUseCamera ? "O administrador bloqueou a câmera." : LocalCameraOn ? "Desligar câmera" : "Ligar câmera")">
+            <span class="dock-control-icon">
+                @if (ActionPending == "camera")
+                {
+                    <span class="dock-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <Icon Name="@(LocalCameraOn ? "camera-off" : "camera")" Size="19" />
+                }
+            </span>
+            <span class="dock-control-label">@(LocalCameraOn ? "Desligar câmera" : "Câmera")</span>
+        </button>
+
+        @if (LocalCameraOn && (NativeMedia || CameraDeviceCount > 1 || CameraTorchSupported))
+        {
+            <button type="button"
+                    class="dock-control dock-camera-settings"
+                    @onclick="OpenCameraDialogAsync"
+                    aria-label="Opções da câmera"
+                    title="Escolher câmera ou lanterna">
+                <span class="dock-control-icon"><Icon Name="sliders" Size="18" /></span>
+                <span class="dock-control-label">Ajustes</span>
+            </button>
+            <span class="dock-divider dock-camera-divider" aria-hidden="true"></span>
+        }
+
+        <button type="button"
+                class="dock-control dock-screen-control @(LocalScreenOn ? "is-stop" : null)"
+                @onclick="ToggleScreenAsync"
+                disabled="@(!JsReady || ActionPending is not null || !CanUseScreen)"
+                aria-pressed="@(LocalScreenOn ? "true" : "false")"
+                aria-label="@(LocalScreenOn ? "Parar compartilhamento de tela" : "Compartilhar tela")"
+                title="@(!CanUseScreen ? "O administrador bloqueou a tela." : LocalScreenOn ? "Parar compartilhamento de tela" : "Compartilhar tela")">
+            <span class="dock-control-icon">
+                @if (ActionPending == "screen")
+                {
+                    <span class="dock-spinner" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <Icon Name="@(LocalScreenOn ? "screen-off" : "screen")" Size="19" />
+                }
+            </span>
+            <span class="dock-control-label">@(LocalScreenOn ? "Desligar tela" : "Tela")</span>
+        </button>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <button type="button"
+                class="dock-control dock-chat-control @(ShowChat ? "is-active-soft" : null)"
+                @onclick="OpenChatAsync"
+                aria-label="Abrir chat"
+                title="Abrir chat">
+            <span class="dock-control-icon">
+                <Icon Name="chat" Size="19" />
+                @if (UnreadChat > 0)
+                {
+                    <span class="dock-badge">@(UnreadChat > 9 ? "9+" : UnreadChat)</span>
+                }
+            </span>
+            <span class="dock-control-label">Chat</span>
+        </button>
+
+        <button type="button"
+                class="dock-control dock-people-control"
+                @onclick="OpenPeopleAsync"
+                aria-label="Ver pessoas"
+                title="Ver pessoas">
+            <span class="dock-control-icon"><Icon Name="users" Size="19" /></span>
+            <span class="dock-control-label">Pessoas</span>
+        </button>
+
+        @if (!NativeMedia)
+        {
+            <button type="button"
+                    class="dock-control dock-pip-control"
+                    data-onda-pip="true"
+                    data-pip-id="@(PipTarget?.Id ?? string.Empty)"
+                    data-pip-name="@(PipTarget?.Name ?? string.Empty)"
+                    data-pip-tone="@(PipTarget?.ColorIndex ?? 0)"
+                    data-pip-speaking="@((PipTarget?.Speaking ?? false).ToString().ToLowerInvariant())"
+                    data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
+                    data-pip-self="@GuestId"
+                    @onclick="TogglePipAsync"
+                    aria-label="Abrir picture-in-picture"
+                    title="Picture-in-picture">
+                <span class="dock-control-icon"><Icon Name="pip" Size="19" /></span>
+                <span class="dock-control-label">PiP</span>
+            </button>
+        }
+    </div>
+
+    <button type="button" class="dock-leave" @onclick="RequestExitAsync" disabled="@LeaveBusy" title="Sair da sala" aria-label="Sair da sala">
+        <Icon Name="phone-off" Size="20" />
+        <span>Sair</span>
+    </button>
+</div>
+
+@code {
+    [Parameter] public bool JsReady { get; set; }
+    [Parameter] public string? ActionPending { get; set; }
+    [Parameter] public bool LocalMicOn { get; set; }
+    [Parameter] public bool LocalCameraOn { get; set; }
+    [Parameter] public bool LocalScreenOn { get; set; }
+    [Parameter] public bool HasMic { get; set; }
+    [Parameter] public bool CanUseMic { get; set; }
+    [Parameter] public bool CanUseCamera { get; set; }
+    [Parameter] public bool CanUseScreen { get; set; }
+    [Parameter] public bool NativeMedia { get; set; }
+    [Parameter] public int CameraDeviceCount { get; set; }
+    [Parameter] public bool CameraTorchSupported { get; set; }
+    [Parameter] public bool ShowChat { get; set; }
+    [Parameter] public int UnreadChat { get; set; }
+    [Parameter] public bool LeaveBusy { get; set; }
+    [Parameter] public ParticipantView? PipTarget { get; set; }
+    [Parameter] public bool PipFollowsActiveSpeaker { get; set; }
+    [Parameter] public string GuestId { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback OnToggleMicrophone { get; set; }
+    [Parameter] public EventCallback OnToggleCamera { get; set; }
+    [Parameter] public EventCallback OnOpenCameraDialog { get; set; }
+    [Parameter] public EventCallback OnToggleScreen { get; set; }
+    [Parameter] public EventCallback OnOpenChat { get; set; }
+    [Parameter] public EventCallback OnOpenPeople { get; set; }
+    [Parameter] public EventCallback OnTogglePip { get; set; }
+    [Parameter] public EventCallback OnRequestExit { get; set; }
+
+    private Task ToggleMicrophoneAsync() => OnToggleMicrophone.InvokeAsync();
+    private Task ToggleCameraAsync() => OnToggleCamera.InvokeAsync();
+    private Task OpenCameraDialogAsync() => OnOpenCameraDialog.InvokeAsync();
+    private Task ToggleScreenAsync() => OnToggleScreen.InvokeAsync();
+    private Task OpenChatAsync() => OnOpenChat.InvokeAsync();
+    private Task OpenPeopleAsync() => OnOpenPeople.InvokeAsync();
+    private Task TogglePipAsync() => OnTogglePip.InvokeAsync();
+    private Task RequestExitAsync() => OnRequestExit.InvokeAsync();
+}

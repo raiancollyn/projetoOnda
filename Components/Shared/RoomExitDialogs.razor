@@ -1,0 +1,87 @@
+<Modal IsOpen="IsExitOpen"
+       Title="Sair da sala?"
+       Eyebrow="ANTES DE SAIR"
+       OnClose="CancelExitAsync">
+    <p class="room-exit-copy">
+        Sua voz e sua presença serão removidas da conversa. Tem certeza de que quer sair?
+    </p>
+    <div class="modal-actions modal-actions-end">
+        <button type="button" class="button button-ghost" @onclick="CancelExitAsync">
+            Continuar na sala
+        </button>
+        <button type="button" class="button button-danger" @onclick="ConfirmExitAsync" disabled="@LeaveBusy">
+            <Icon Name="phone-off" Size="16" /> Sair da sala
+        </button>
+    </div>
+</Modal>
+
+<Modal IsOpen="IsRefreshOpen"
+       Title="Recarregar a sala?"
+       Eyebrow="ATUALIZAR"
+       OnClose="CancelRefreshAsync">
+    <p class="room-exit-copy">
+        A sala e a chamada serão recarregadas. Você continuará na mesma conversa depois da reconexão.
+    </p>
+    <div class="modal-actions modal-actions-end">
+        <button type="button" class="button button-ghost" @onclick="CancelRefreshAsync">
+            Cancelar
+        </button>
+        <button type="button" class="button button-accent" @onclick="ConfirmRefreshAsync">
+            <Icon Name="wave" Size="16" /> Recarregar
+        </button>
+    </div>
+</Modal>
+
+<Modal IsOpen="IsSecondTabWarning"
+       Title="Sala aberta em outra aba"
+       Eyebrow="MESMO USUÁRIO"
+       OnClose="DismissSecondTabAsync">
+    <p class="room-exit-copy">
+        Esta sala já está aberta em outra aba deste navegador. As duas abas compartilham o mesmo
+        usuário, então microfone, câmera e presença aparecem como um participante só e podem
+        ficar em estados diferentes em cada aba.
+    </p>
+    <p class="room-exit-copy">
+        Para entrar como outra pessoa, use uma janela anônima ou outro navegador.
+    </p>
+    <div class="modal-actions modal-actions-end">
+        <button type="button" class="button button-accent" @onclick="DismissSecondTabAsync">
+            Continuar mesmo assim
+        </button>
+    </div>
+</Modal>
+
+@code {
+    [Parameter]
+    public bool IsExitOpen { get; set; }
+
+    [Parameter]
+    public bool IsRefreshOpen { get; set; }
+
+    [Parameter]
+    public bool IsSecondTabWarning { get; set; }
+
+    [Parameter]
+    public bool LeaveBusy { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancelExit { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirmExit { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancelRefresh { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirmRefresh { get; set; }
+
+    [Parameter]
+    public EventCallback OnDismissSecondTab { get; set; }
+
+    private Task CancelExitAsync() => OnCancelExit.InvokeAsync();
+    private Task ConfirmExitAsync() => OnConfirmExit.InvokeAsync();
+    private Task CancelRefreshAsync() => OnCancelRefresh.InvokeAsync();
+    private Task ConfirmRefreshAsync() => OnConfirmRefresh.InvokeAsync();
+    private Task DismissSecondTabAsync() => OnDismissSecondTab.InvokeAsync();
+}

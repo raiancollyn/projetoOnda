@@ -1,0 +1,65 @@
+<Modal IsOpen="IsOpen"
+       Title="Configurações da sala"
+       Eyebrow="ADMINISTRAÇÃO"
+       OnClose="CloseAsync">
+    <div class="admin-inline-form admin-settings-form">
+        <label>
+            <span>Nome da sala</span>
+            <input type="text"
+                   maxlength="48"
+                   autocomplete="off"
+                   autocorrect="off"
+                   autocapitalize="off"
+                   spellcheck="false"
+                   data-gramm="false"
+                   data-gramm_editor="false"
+                   data-enable-grammarly="false"
+                   data-lpignore="true"
+                   value="@RoomName"
+                   @oninput="HandleNameInputAsync" />
+        </label>
+        <label>
+            <span>Limite de participantes</span>
+            <input type="number"
+                   min="2"
+                   max="@MaxParticipants"
+                   inputmode="numeric"
+                   value="@RoomMax"
+                   @oninput="HandleMaxInputAsync" />
+        </label>
+        <small>Máximo suportado pelo LiveKit: @MaxParticipants pessoas.</small>
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="admin-error" role="alert">@Error</p>
+        }
+        <div class="modal-actions modal-actions-end">
+            <button type="button" class="button button-primary" disabled="@Busy" @onclick="SaveAsync">
+                Salvar alterações
+            </button>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public int MaxParticipants { get; set; }
+    [Parameter] public string RoomName { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> RoomNameChanged { get; set; }
+    [Parameter] public int RoomMax { get; set; }
+    [Parameter] public EventCallback<int> RoomMaxChanged { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task HandleNameInputAsync(ChangeEventArgs args) =>
+        RoomNameChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task HandleMaxInputAsync(ChangeEventArgs args) =>
+        int.TryParse(args.Value?.ToString(), out var value)
+            ? RoomMaxChanged.InvokeAsync(value)
+            : Task.CompletedTask;
+
+    private Task SaveAsync() => OnSave.InvokeAsync();
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

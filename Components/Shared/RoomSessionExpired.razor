@@ -1,0 +1,26 @@
+<div class="session-expired-layer">
+    <div class="session-expired-card">
+        <span class="gate-card-icon"><Icon Name="wifi" Size="24" /></span>
+        <p class="eyebrow">CONEXÃO ENCERRADA</p>
+        <h2>Sua presença nesta sala expirou.</h2>
+        <p>Isso pode acontecer quando a aba fica muito tempo em segundo plano. Recarregue para voltar à conversa.</p>
+        <button type="button" class="button button-accent" @onclick="ReloadAsync">
+            <Icon Name="wave" Size="17" /> Entrar novamente
+        </button>
+        <button type="button" class="button button-ghost" @onclick="GoHomeAsync">
+            Voltar ao início
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public EventCallback OnReload { get; set; }
+
+    [Parameter]
+    public EventCallback OnGoHome { get; set; }
+
+    private Task ReloadAsync() => OnReload.InvokeAsync();
+
+    private Task GoHomeAsync() => OnGoHome.InvokeAsync();
+}

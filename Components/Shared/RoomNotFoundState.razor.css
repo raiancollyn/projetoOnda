@@ -1,0 +1,92 @@
+.room-fallback-page {
+    color-scheme: dark;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(circle at 52% 32%, rgba(205, 242, 124, 0.11), transparent 30%),
+        var(--forest);
+    color: var(--cream);
+}
+
+.fallback-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.35rem clamp(1.2rem, 5vw, 4rem);
+}
+
+.fallback-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: rgba(247, 243, 235, 0.6);
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: color 160ms ease;
+}
+
+.fallback-home-link:hover {
+    color: var(--cream);
+}
+
+.fallback-main {
+    width: min(90vw, 37rem);
+    margin: auto;
+    padding: 3rem 0 6rem;
+    text-align: center;
+}
+
+.fallback-glyph {
+    display: inline-grid;
+    place-items: center;
+    width: 5rem;
+    height: 5rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid rgba(205, 242, 124, 0.22);
+    border-radius: 50%;
+    background: rgba(205, 242, 124, 0.08);
+    color: var(--lime);
+    box-shadow: 0 0 0 1.4rem rgba(205, 242, 124, 0.025);
+}
+
+.fallback-main .eyebrow {
+    color: var(--lime);
+}
+
+.fallback-main h1 {
+    margin-top: 0.9rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    font-weight: 750;
+    line-height: 0.96;
+    letter-spacing: -0.065em;
+}
+
+.fallback-main > p:not(.eyebrow) {
+    max-width: 28rem;
+    margin: 1.1rem auto 0;
+    color: rgba(247, 243, 235, 0.55);
+    font-size: 0.87rem;
+    line-height: 1.65;
+}
+
+.fallback-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.8rem;
+}
+
+.fallback-ghost-button {
+    border-color: rgba(247, 243, 235, 0.16);
+    color: var(--cream);
+}
+
+.fallback-ghost-button:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(247, 243, 235, 0.28);
+}

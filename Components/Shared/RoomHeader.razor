@@ -1,0 +1,235 @@
+<header class="room-header">
+    <div class="room-header-left">
+        <Brand Light="true" OnNavigate="BrandNavigateAsync" />
+        <span class="room-header-divider" aria-hidden="true"></span>
+        <div class="room-title-block">
+            <div class="room-title-line">
+                <h1>@RoomName</h1>
+                <span class="room-access-badge">
+                    <Icon Name="@(HasPassword ? "lock" : "globe")" Size="11" />
+                    @(HasPassword ? "protegida" : "aberta")
+                </span>
+            </div>
+            <p>@PeopleCountLabel(ParticipantCount) na sala · por @OwnerName</p>
+        </div>
+    </div>
+
+    <div class="room-header-actions">
+        <span class="room-live-badge"><span class="live-dot"></span> ao vivo</span>
+        <RoomAge CreatedAt="CreatedAt" />
+
+        <div class="room-menu-wrap">
+            <button type="button"
+                    class="room-header-button room-menu-trigger"
+                    @onclick="ToggleSettingsAsync"
+                    aria-haspopup="menu"
+                    aria-expanded="@(SettingsMenuOpen ? "true" : "false")"
+                    aria-label="Configurações da sala"
+                    title="Configurações">
+                <Icon Name="settings" Size="16" />
+                <span class="header-button-label">Configurações</span>
+            </button>
+
+            @if (SettingsMenuOpen)
+            {
+                <div class="room-menu-panel room-settings-menu" role="menu" aria-label="Configurações da sala">
+                    <div class="room-menu-section">
+                        <span class="room-menu-heading">Tema</span>
+                        <div class="room-theme-options" data-theme-control>
+                            <button type="button"
+                                    class="room-theme-choice"
+                                    data-theme-choice="light"
+                                    role="menuitemradio"
+                                    aria-checked="false"
+                                    aria-label="Tema claro"
+                                    title="Tema claro"
+                                    @onclick="CloseMenusAsync">
+                                <Icon Name="sun" Size="16" />
+                                <span>Claro</span>
+                            </button>
+                            <button type="button"
+                                    class="room-theme-choice"
+                                    data-theme-choice="dark"
+                                    role="menuitemradio"
+                                    aria-checked="false"
+                                    aria-label="Tema escuro"
+                                    title="Tema escuro"
+                                    @onclick="CloseMenusAsync">
+                                <Icon Name="moon" Size="16" />
+                                <span>Escuro</span>
+                            </button>
+                            <button type="button"
+                                    class="room-theme-choice"
+                                    data-theme-choice="system"
+                                    role="menuitemradio"
+                                    aria-checked="false"
+                                    aria-label="Tema do sistema"
+                                    title="Tema do sistema"
+                                    @onclick="CloseMenusAsync">
+                                <Icon Name="monitor" Size="16" />
+                                <span>Sistema</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (ShowCompanionApp)
+                    {
+                        <div class="room-menu-divider"></div>
+                        <a class="room-menu-item" role="menuitem" href="@CompanionAppUrl">
+                            <span class="room-menu-item-icon">
+                                <Icon Name="@(InstallMobile ? "smartphone" : "monitor")" Size="17" />
+                            </span>
+                            <span class="room-menu-item-copy">
+                                <strong>@(InstallMobile ? "Abrir no app de celular" : "Abrir no Onda Desktop")</strong>
+                                <small>Sua sessão e suas permissões continuam</small>
+                            </span>
+                        </a>
+                    }
+
+                    @if (ShowInstallButton)
+                    {
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenInstallAsync">
+                            <span class="room-menu-item-icon"><Icon Name="download" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>Instalar o Onda</strong>
+                                <small>@(InstallMobile ? "APK ou web app" : "Instalador ou web app")</small>
+                            </span>
+                        </button>
+                    }
+
+                    <div class="room-menu-divider"></div>
+
+                    @if (NativeMedia || IsSfu)
+                    {
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenAudioAsync">
+                            <span class="room-menu-item-icon"><Icon Name="headphones" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>Áudio</strong>
+                                <small>Entrada, saída e volume</small>
+                            </span>
+                        </button>
+                    }
+
+                    <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenQualityAsync">
+                        <span class="room-menu-item-icon"><Icon Name="sliders" Size="17" /></span>
+                        <span class="room-menu-item-copy">
+                            <strong>Qualidade</strong>
+                            <small>Tela, câmera e transmissão</small>
+                        </span>
+                    </button>
+
+                    <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenNotificationsAsync">
+                        <span class="room-menu-item-icon"><Icon Name="bell" Size="17" /></span>
+                        <span class="room-menu-item-copy">
+                            <strong>Notificações</strong>
+                            <small>Sons e mensagens fora de foco</small>
+                        </span>
+                    </button>
+
+                    @if (IsOwner)
+                    {
+                        <div class="room-menu-divider"></div>
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenRoomSettingsAsync">
+                            <span class="room-menu-item-icon"><Icon Name="settings" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>Configurações da sala</strong>
+                                <small>Nome e limite de participantes</small>
+                            </span>
+                        </button>
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenBansAsync">
+                            <span class="room-menu-item-icon"><Icon Name="shield" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>Banimentos</strong>
+                                <small>Gerenciar pessoas banidas</small>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="room-menu-wrap">
+            <button type="button"
+                    class="room-header-button room-menu-trigger"
+                    @onclick="ToggleShareAsync"
+                    aria-haspopup="menu"
+                    aria-expanded="@(ShareMenuOpen ? "true" : "false")"
+                    aria-label="Compartilhar sala"
+                    title="Compartilhar">
+                <Icon Name="share" Size="16" />
+                <span class="header-button-label">Compartilhar</span>
+            </button>
+
+            @if (ShareMenuOpen)
+            {
+                <div class="room-menu-panel room-share-menu" role="menu" aria-label="Compartilhar sala">
+                    <button type="button" class="room-menu-item" role="menuitem" @onclick="CopyLinkAsync">
+                        <span class="room-menu-item-icon"><Icon Name="copy" Size="17" /></span>
+                        <span class="room-menu-item-copy">
+                            <strong>Copiar link</strong>
+                            <small>Copiar o endereço da sala</small>
+                        </span>
+                    </button>
+                    <button type="button" class="room-menu-item" role="menuitem" @onclick="ShareLinkAsync">
+                        <span class="room-menu-item-icon"><Icon Name="share" Size="17" /></span>
+                        <span class="room-menu-item-copy">
+                            <strong>Compartilhar</strong>
+                            <small>Abrir os aplicativos do dispositivo</small>
+                        </span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</header>
+
+@if (SettingsMenuOpen || ShareMenuOpen)
+{
+    <div class="room-menu-scrim" @onclick="CloseMenusAsync" aria-hidden="true"></div>
+}
+
+@code {
+    [Parameter] public string RoomName { get; set; } = string.Empty;
+    [Parameter] public bool HasPassword { get; set; }
+    [Parameter] public int ParticipantCount { get; set; }
+    [Parameter] public string OwnerName { get; set; } = string.Empty;
+    [Parameter] public DateTimeOffset CreatedAt { get; set; }
+    [Parameter] public bool SettingsMenuOpen { get; set; }
+    [Parameter] public bool ShareMenuOpen { get; set; }
+    [Parameter] public bool ShowCompanionApp { get; set; }
+    [Parameter] public string CompanionAppUrl { get; set; } = string.Empty;
+    [Parameter] public bool InstallMobile { get; set; }
+    [Parameter] public bool ShowInstallButton { get; set; }
+    [Parameter] public bool NativeMedia { get; set; }
+    [Parameter] public bool IsSfu { get; set; }
+    [Parameter] public bool IsOwner { get; set; }
+
+    [Parameter] public EventCallback OnBrandNavigate { get; set; }
+    [Parameter] public EventCallback OnToggleSettingsMenu { get; set; }
+    [Parameter] public EventCallback OnToggleShareMenu { get; set; }
+    [Parameter] public EventCallback OnCloseMenus { get; set; }
+    [Parameter] public EventCallback OnOpenInstall { get; set; }
+    [Parameter] public EventCallback OnOpenAudio { get; set; }
+    [Parameter] public EventCallback OnOpenQuality { get; set; }
+    [Parameter] public EventCallback OnOpenNotifications { get; set; }
+    [Parameter] public EventCallback OnOpenRoomSettings { get; set; }
+    [Parameter] public EventCallback OnOpenBans { get; set; }
+    [Parameter] public EventCallback OnCopyLink { get; set; }
+    [Parameter] public EventCallback OnShareLink { get; set; }
+
+    private static string PeopleCountLabel(int count) =>
+        count == 1 ? "1 pessoa" : $"{count} pessoas";
+
+    private Task BrandNavigateAsync() => OnBrandNavigate.InvokeAsync();
+    private Task ToggleSettingsAsync() => OnToggleSettingsMenu.InvokeAsync();
+    private Task ToggleShareAsync() => OnToggleShareMenu.InvokeAsync();
+    private Task CloseMenusAsync() => OnCloseMenus.InvokeAsync();
+    private Task OpenInstallAsync() => OnOpenInstall.InvokeAsync();
+    private Task OpenAudioAsync() => OnOpenAudio.InvokeAsync();
+    private Task OpenQualityAsync() => OnOpenQuality.InvokeAsync();
+    private Task OpenNotificationsAsync() => OnOpenNotifications.InvokeAsync();
+    private Task OpenRoomSettingsAsync() => OnOpenRoomSettings.InvokeAsync();
+    private Task OpenBansAsync() => OnOpenBans.InvokeAsync();
+    private Task CopyLinkAsync() => OnCopyLink.InvokeAsync();
+    private Task ShareLinkAsync() => OnShareLink.InvokeAsync();
+}

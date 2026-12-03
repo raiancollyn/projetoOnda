@@ -1,0 +1,271 @@
+@using Onda.Models
+
+<Modal IsOpen="IsOpen"
+       Title="Qualidade de tela e câmera"
+       Eyebrow="VÍDEO & TELA"
+       Wide="true"
+       OnClose="CloseAsync">
+    <div class="quality-form">
+        <div class="quality-tabs" role="tablist" aria-label="Tipo de transmissão">
+            <button type="button"
+                    role="tab"
+                    aria-selected="@(Tab == "screen" ? "true" : "false")"
+                    class="@(Tab == "screen" ? "is-active" : null)"
+                    @onclick='() => SetTabAsync("screen")'>
+                <Icon Name="screen" Size="16" /> Tela
+            </button>
+            <button type="button"
+                    role="tab"
+                    aria-selected="@(Tab == "camera" ? "true" : "false")"
+                    class="@(Tab == "camera" ? "is-active" : null)"
+                    @onclick='() => SetTabAsync("camera")'>
+                <Icon Name="camera" Size="16" /> Câmera
+            </button>
+        </div>
+
+        @if (Tab == "screen")
+        {
+            <div class="quality-mode">
+                <span class="quality-mode-icon"><Icon Name="@(IsSfu ? "server" : "monitor")" Size="19" /></span>
+                <div class="quality-mode-copy">
+                    <strong>@(IsSfu ? "SFU · LiveKit" : "P2P · conexão direta")</strong>
+                    <span>@(IsSfu ? "Mídia roteada pelo servidor, pronta para salas maiores." : "Cada participante envia para os demais. Ideal para salas menores.")</span>
+                </div>
+                <span class="quality-capacity">@MaxParticipants pessoas</span>
+            </div>
+
+            <p class="quality-capability-note">
+                <Icon Name="monitor" Size="15" />
+                <span>@ScreenCapabilitiesText</span>
+            </p>
+
+            <div class="quality-presets" role="group" aria-label="Presets de qualidade da tela">
+                <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetFluid ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetFluid ? "true" : "false")"
+                        disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetFluid))"
+                        @onclick="() => ApplyPresetAsync(ScreenShareQuality.PresetFluid)">
+                    <span class="quality-preset-name">Fluida</span>
+                    <span>720p · 60 fps</span>
+                    <small>movimento</small>
+                </button>
+                <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetBalanced ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetBalanced ? "true" : "false")"
+                        disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetBalanced))"
+                        @onclick="() => ApplyPresetAsync(ScreenShareQuality.PresetBalanced)">
+                    <span class="quality-preset-name">Equilibrada</span>
+                    <span>1080p · 30 fps</span>
+                    <small>recomendada</small>
+                </button>
+                <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetSharp ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetSharp ? "true" : "false")"
+                        disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetSharp))"
+                        @onclick="() => ApplyPresetAsync(ScreenShareQuality.PresetSharp)">
+                    <span class="quality-preset-name">Nítida</span>
+                    <span>1440p · 30 fps</span>
+                    <small>texto e detalhe</small>
+                </button>
+                <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetCustom ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetCustom ? "true" : "false")"
+                        @onclick="MarkCustomAsync">
+                    <span class="quality-preset-name">Personalizada</span>
+                    <span>Ajuste fino</span>
+                    <small>do seu jeito</small>
+                </button>
+            </div>
+
+            <div class="quality-grid">
+                <label class="field">
+                    <span class="field-label">Resolução</span>
+                    <select class="text-input" @bind="ScreenDraft.Height" @bind:after="MarkCustomAsync">
+                        @foreach (var height in ScreenHeightOptions)
+                        {
+                            <option value="@height">@height p</option>
+                        }
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Taxa de quadros</span>
+                    <select class="text-input" @bind="ScreenDraft.FrameRate" @bind:after="MarkCustomAsync">
+                        @foreach (var frameRate in ScreenFrameRateOptions)
+                        {
+                            <option value="@frameRate">@frameRate fps</option>
+                        }
+                    </select>
+                </label>
+            </div>
+
+            <label class="field quality-bitrate">
+                <span class="quality-label-row">
+                    <span class="field-label">Taxa de bits</span>
+                    <strong>@((ScreenDraft.BitrateKbps / 1000d).ToString("0.#")) Mbps</strong>
+                </span>
+                <input type="range"
+                       min="1000"
+                       max="20000"
+                       step="500"
+                       value="@ScreenDraft.BitrateKbps"
+                       @oninput="HandleScreenBitrateAsync"
+                       aria-label="Taxa de bits do compartilhamento de tela" />
+                <span class="quality-scale"><span>1 Mbps</span><span>Mais nitidez</span><span>20 Mbps</span></span>
+            </label>
+
+            <div class="quality-grid">
+                <label class="field">
+                    <span class="field-label">
+                        Codec preferido
+                        <small class="quality-field-hint">no próximo compartilhamento</small>
+                    </span>
+                    <select class="text-input" @bind="ScreenDraft.Codec" @bind:after="MarkCustomAsync">
+                        <option value="auto">Automático</option>
+                        <option value="vp8">VP8</option>
+                        <option value="vp9">VP9</option>
+                        <option value="h264">H.264</option>
+                        <option value="av1">AV1</option>
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Priorizar</span>
+                    <select class="text-input" @bind="ScreenDraft.ContentMode" @bind:after="MarkCustomAsync">
+                        <option value="detail">Texto e nitidez</option>
+                        <option value="motion">Movimento e fluidez</option>
+                    </select>
+                </label>
+            </div>
+
+            @if (IsFirefox)
+            {
+                <div class="quality-browser-warning" role="note">
+                    <Icon Name="alert" Size="17" />
+                    <span>
+                        <strong>Firefox:</strong> o navegador não captura o áudio da tela.
+                        Use Chrome ou Edge para compartilhar som; o microfone continua funcionando.
+                    </span>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="quality-mode quality-camera-mode">
+                <span class="quality-mode-icon"><Icon Name="camera" Size="19" /></span>
+                <div class="quality-mode-copy">
+                    <strong>Câmera</strong>
+                    <span>Perfil separado do compartilhamento de tela. A câmera e a tela têm limites próprios.</span>
+                </div>
+            </div>
+
+            <p class="quality-capability-note">
+                <Icon Name="camera" Size="15" />
+                <span>@CameraCapabilitiesText</span>
+            </p>
+
+            <div class="quality-grid">
+                <label class="field">
+                    <span class="field-label">Resolução</span>
+                    <select class="text-input" @bind="CameraDraft.Height">
+                        @foreach (var height in CameraHeightOptions)
+                        {
+                            <option value="@height">@height p</option>
+                        }
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Taxa de quadros</span>
+                    <select class="text-input" @bind="CameraDraft.FrameRate">
+                        @foreach (var frameRate in CameraFrameRateOptions)
+                        {
+                            <option value="@frameRate">@frameRate fps</option>
+                        }
+                    </select>
+                </label>
+            </div>
+
+            <label class="field quality-bitrate">
+                <span class="quality-label-row">
+                    <span class="field-label">Taxa de bits da câmera</span>
+                    <strong>@((CameraDraft.BitrateKbps / 1000d).ToString("0.#")) Mbps</strong>
+                </span>
+                <input type="range"
+                       min="300"
+                       max="12000"
+                       step="100"
+                       value="@CameraDraft.BitrateKbps"
+                       @oninput="HandleCameraBitrateAsync"
+                       aria-label="Taxa de bits da câmera" />
+                <span class="quality-scale"><span>0,3 Mbps</span><span>Mais nitidez</span><span>12 Mbps</span></span>
+            </label>
+        }
+
+        <p class="quality-note">
+            <Icon Name="alert" Size="15" />
+            <span>
+                @if (LocalScreenOn || LocalCameraOn)
+                {
+                    <text>Salvar aplica na hora resolução, FPS e bitrate da transmissão ativa; prioridade se aplica à tela.</text>
+                }
+                else
+                {
+                    <text>Salvar guarda os ajustes para a próxima transmissão.</text>
+                }
+                <text> O codec preferido só entra no próximo compartilhamento de tela — no P2P, ao entrar novamente.</text>
+                <text> Tela e câmera têm perfis separados; os ajustes da outra aba ficam salvos para a próxima vez e trocar de tela mantém as preferências.</text>
+                <text> A disponibilidade depende do navegador, do dispositivo e do servidor; opções acima do limite ficam desativadas e pode haver ajuste automático.</text>
+            </span>
+        </p>
+
+        <div class="modal-actions quality-actions">
+            <button type="button" class="quality-reset" @onclick="ResetAsync">
+                Restaurar padrão
+            </button>
+            <div class="modal-buttons">
+                <button type="button" class="button button-ghost" @onclick="CloseAsync">Cancelar</button>
+                <button type="button" class="button button-primary" @onclick="SaveAsync">
+                    Salvar ajustes <Icon Name="check" Size="17" />
+                </button>
+            </div>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string Tab { get; set; } = "screen";
+    [Parameter] public EventCallback<string> TabChanged { get; set; }
+    [Parameter] public bool IsSfu { get; set; }
+    [Parameter] public int MaxParticipants { get; set; }
+    [Parameter] public bool IsFirefox { get; set; }
+    [Parameter] public bool LocalScreenOn { get; set; }
+    [Parameter] public bool LocalCameraOn { get; set; }
+    [Parameter] public ScreenShareQuality ScreenDraft { get; set; } = new();
+    [Parameter] public CameraQuality CameraDraft { get; set; } = new();
+    [Parameter] public IReadOnlyList<int> ScreenHeightOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<int> ScreenFrameRateOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<int> CameraHeightOptions { get; set; } = [];
+    [Parameter] public IReadOnlyList<int> CameraFrameRateOptions { get; set; } = [];
+    [Parameter] public string ScreenCapabilitiesText { get; set; } = string.Empty;
+    [Parameter] public string CameraCapabilitiesText { get; set; } = string.Empty;
+    [Parameter] public Func<string, bool> IsScreenPresetAvailable { get; set; } = _ => true;
+
+    [Parameter] public EventCallback OnMarkCustom { get; set; }
+    [Parameter] public EventCallback<string> OnApplyPreset { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnScreenBitrateInput { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnCameraBitrateInput { get; set; }
+    [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task SetTabAsync(string tab) => TabChanged.InvokeAsync(tab);
+    private Task ApplyPresetAsync(string preset) => OnApplyPreset.InvokeAsync(preset);
+    private Task MarkCustomAsync() => OnMarkCustom.InvokeAsync();
+    private Task HandleScreenBitrateAsync(ChangeEventArgs a) => OnScreenBitrateInput.InvokeAsync(a);
+    private Task HandleCameraBitrateAsync(ChangeEventArgs a) => OnCameraBitrateInput.InvokeAsync(a);
+    private Task ResetAsync() => OnReset.InvokeAsync();
+    private Task SaveAsync() => OnSave.InvokeAsync();
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

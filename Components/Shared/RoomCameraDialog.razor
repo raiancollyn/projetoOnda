@@ -1,0 +1,112 @@
+@using Onda.Models
+
+<Modal IsOpen="IsOpen"
+       Title="Câmera"
+       Eyebrow="VÍDEO"
+       OnClose="CloseAsync">
+    <div class="camera-options-form">
+        @if (Devices.Count > 1)
+        {
+            <label class="field">
+                <span class="field-label">Escolha a câmera</span>
+                <select class="text-input"
+                        value="@ActiveCameraId"
+                        @onchange="HandleCameraChangeAsync"
+                        disabled="@Busy">
+                    @foreach (var device in Devices)
+                    {
+                        <option value="@device.DeviceId">@CameraLabel(device)</option>
+                    }
+                </select>
+                <span class="field-hint">A troca mantém a câmera ligada para a sala.</span>
+            </label>
+        }
+        else
+        {
+            <p class="camera-options-note">Só encontramos uma câmera disponível neste dispositivo.</p>
+        }
+
+        @if (TorchSupported)
+        {
+            <label class="camera-toggle-row">
+                <span>
+                    <Icon Name="sun" Size="17" />
+                    <span>
+                        <strong>Lanterna</strong>
+                        <small>Ilumina o ambiente usando a câmera traseira.</small>
+                    </span>
+                </span>
+                <input type="checkbox"
+                       checked="@TorchOn"
+                       @onchange="ToggleTorchAsync"
+                       disabled="@Busy"
+                       aria-label="Ligar ou desligar a lanterna" />
+            </label>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <p class="form-error" role="alert"><Icon Name="alert" Size="15" /> @Error</p>
+        }
+
+        <p class="camera-options-note">
+            A disponibilidade de câmera traseira e lanterna depende do aparelho e do navegador.
+        </p>
+
+        <div class="modal-actions modal-actions-end">
+            <div class="modal-buttons">
+                <button type="button" class="button button-ghost" @onclick="CloseAsync">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public IReadOnlyList<CameraDeviceView> Devices { get; set; } = [];
+    [Parameter] public string ActiveCameraId { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ActiveCameraIdChanged { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool TorchSupported { get; set; }
+    [Parameter] public bool TorchOn { get; set; }
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public EventCallback OnSwitchCamera { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> OnToggleTorch { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task HandleCameraChangeAsync(ChangeEventArgs args)
+    {
+        await ActiveCameraIdChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+        await OnSwitchCamera.InvokeAsync();
+    }
+
+    private Task ToggleTorchAsync(ChangeEventArgs args) => OnToggleTorch.InvokeAsync(args);
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    private static string CameraLabel(CameraDeviceView device)
+    {
+        var facing = device.Facing switch
+        {
+            "environment" => "Traseira",
+            "user" => "Frontal",
+            _ => null
+        };
+
+        if (string.IsNullOrWhiteSpace(facing))
+        {
+            return device.Label;
+        }
+
+        var label = device.Label.ToLowerInvariant();
+        var alreadyDescribesFacing = device.Facing == "environment"
+            ? label.Contains("traseira") || label.Contains("back") || label.Contains("rear") ||
+              label.Contains("environment")
+            : label.Contains("frontal") || label.Contains("front") || label.Contains("user");
+
+        return alreadyDescribesFacing ? device.Label : $"{facing} · {device.Label}";
+    }
+}

@@ -1,177 +1,14 @@
 /* =========================================================
+   Onda - estilos da sala e dos componentes extraidos
+   Carregado globalmente para atravessar os componentes filhos.
+   ========================================================= */
+
+/* =========================================================
    Onda — room, gate and presence experience
    ========================================================= */
 
-.room-app,
-.room-fallback-page,
-.room-loading-page {
+.room-app {
     color-scheme: dark;
-}
-
-.room-loading-page {
-    min-height: 100dvh;
-    display: grid;
-    place-items: center;
-    background:
-        radial-gradient(circle at 48% 35%, rgba(205, 242, 124, 0.12), transparent 30%),
-        var(--forest);
-    color: var(--cream);
-}
-
-.room-loading-mark {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1.25rem;
-}
-
-.room-loading-mark ::deep .brand {
-    transform: scale(1.12);
-}
-
-.room-loading-wave {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 2rem;
-}
-
-.room-loading-wave i {
-    width: 3px;
-    height: 30%;
-    border-radius: 3px;
-    background: var(--lime);
-    animation: room-wave 1s ease-in-out infinite;
-}
-
-.room-loading-wave i:nth-child(2) {
-    animation-delay: -0.16s;
-    height: 60%;
-}
-
-.room-loading-wave i:nth-child(3) {
-    animation-delay: -0.3s;
-    height: 90%;
-}
-
-.room-loading-wave i:nth-child(4) {
-    animation-delay: -0.46s;
-    height: 55%;
-}
-
-.room-loading-wave i:nth-child(5) {
-    animation-delay: -0.62s;
-    height: 35%;
-}
-
-.room-loading-mark p {
-    color: rgba(247, 243, 235, 0.45);
-    font-size: 0.68rem;
-    letter-spacing: 0.02em;
-}
-
-@keyframes room-wave {
-    0%, 100% {
-        transform: scaleY(0.4);
-    }
-
-    50% {
-        transform: scaleY(1);
-    }
-}
-
-/* ---------- Not found ---------- */
-
-.room-fallback-page {
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    background:
-        radial-gradient(circle at 52% 32%, rgba(205, 242, 124, 0.11), transparent 30%),
-        var(--forest);
-    color: var(--cream);
-}
-
-.fallback-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1.35rem clamp(1.2rem, 5vw, 4rem);
-}
-
-.fallback-home-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: rgba(247, 243, 235, 0.6);
-    font-size: 0.75rem;
-    font-weight: 600;
-    transition: color 160ms ease;
-}
-
-.fallback-home-link:hover {
-    color: var(--cream);
-}
-
-.fallback-main {
-    width: min(90vw, 37rem);
-    margin: auto;
-    padding: 3rem 0 6rem;
-    text-align: center;
-}
-
-.fallback-glyph {
-    display: inline-grid;
-    place-items: center;
-    width: 5rem;
-    height: 5rem;
-    margin-bottom: 1.5rem;
-    border: 1px solid rgba(205, 242, 124, 0.22);
-    border-radius: 50%;
-    background: rgba(205, 242, 124, 0.08);
-    color: var(--lime);
-    box-shadow: 0 0 0 1.4rem rgba(205, 242, 124, 0.025);
-}
-
-.fallback-main .eyebrow {
-    color: var(--lime);
-}
-
-.fallback-main h1 {
-    margin-top: 0.9rem;
-    font-family: var(--font-display);
-    font-size: clamp(2.4rem, 6vw, 4rem);
-    font-weight: 750;
-    line-height: 0.96;
-    letter-spacing: -0.065em;
-}
-
-.fallback-main > p:not(.eyebrow) {
-    max-width: 28rem;
-    margin: 1.1rem auto 0;
-    color: rgba(247, 243, 235, 0.55);
-    font-size: 0.87rem;
-    line-height: 1.65;
-}
-
-.fallback-actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: 1.8rem;
-}
-
-.fallback-ghost-button {
-    border-color: rgba(247, 243, 235, 0.16);
-    color: var(--cream);
-}
-
-.fallback-ghost-button:hover {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: rgba(247, 243, 235, 0.28);
 }
 
 /* ---------- Room frame ---------- */
@@ -236,11 +73,11 @@
     min-width: 0;
 }
 
-.room-header-left ::deep .brand-word {
+.room-header-left .brand-word {
     font-size: 1.2rem;
 }
 
-.room-header-left ::deep .brand-mark-shell {
+.room-header-left .brand-mark-shell {
     width: 1.95rem;
     height: 1.95rem;
 }
@@ -1058,7 +895,7 @@ html[data-theme="light"] .room-menu-item-copy small {
     place-items: center;
 }
 
-.person-avatar ::deep .avatar {
+.person-avatar .avatar {
     border-radius: 38% 62% 50% 50% / 50% 44% 56% 50%;
     box-shadow:
         inset 0 0 0 1px rgba(255, 255, 255, 0.17),
@@ -1589,62 +1426,6 @@ html[data-theme="light"] .dock-signal i {
     color: var(--cream);
 }
 
-/* ---------- Session expired ---------- */
-
-.session-expired-layer {
-    position: absolute;
-    inset: 0;
-    z-index: 1500;
-    display: grid;
-    place-items: center;
-    padding: 1.2rem;
-    background: rgba(4, 12, 9, 0.72);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-}
-
-.session-expired-card {
-    width: min(100%, 26rem);
-    padding: 1.7rem;
-    border-radius: 1.35rem;
-    background: var(--cream);
-    color: var(--ink);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35);
-    text-align: center;
-}
-
-/* O gate tem o próprio CSS; este bloco atende o aviso de sessão expirada. */
-.gate-card-icon {
-    display: grid;
-    place-items: center;
-    width: 3.2rem;
-    height: 3.2rem;
-    margin-bottom: 1rem;
-    border-radius: 1rem;
-    background: var(--ink);
-    color: var(--lime);
-    box-shadow: 0 10px 24px rgba(21, 35, 31, 0.17);
-}
-
-.session-expired-card .gate-card-icon {
-    margin: 0 auto 1rem;
-}
-
-.session-expired-card h2 {
-    font-family: var(--font-display);
-    font-size: 1.55rem;
-    font-weight: 730;
-    line-height: 1.05;
-    letter-spacing: -0.05em;
-}
-
-.session-expired-card > p:not(.eyebrow) {
-    margin: 0.7rem 0 1.1rem;
-    color: var(--ink-soft);
-    font-size: 0.78rem;
-    line-height: 1.55;
-}
-
 /* ---------- Name modal (also used on the room page) ---------- */
 
 .name-form {
@@ -1775,7 +1556,7 @@ html[data-theme="light"] .dock-signal i {
         display: none;
     }
 
-    .room-header-left ::deep .brand-word {
+    .room-header-left .brand-word {
         display: none;
     }
 
@@ -1817,7 +1598,7 @@ html[data-theme="light"] .dock-signal i {
         gap: 0.6rem;
     }
 
-    .room-header-left ::deep .brand-mark-shell {
+    .room-header-left .brand-mark-shell {
         width: 1.75rem;
         height: 1.75rem;
     }
@@ -2010,7 +1791,7 @@ html[data-theme="light"] .dock-signal i {
         gap: 0.75rem;
     }
 
-    .person-card ::deep .avatar {
+    .person-card .avatar {
         width: 3.6rem !important;
         height: 3.6rem !important;
     }
@@ -2585,12 +2366,12 @@ html[data-theme="light"] .dock-signal i {
         padding: 0.9rem;
     }
 
-    .person-card ::deep .avatar {
+    .person-card .avatar {
         width: 4rem !important;
         height: 4rem !important;
     }
 
-    .person-avatar ::deep .avatar {
+    .person-avatar .avatar {
         --avatar-size: 4rem;
     }
 
@@ -3245,7 +3026,7 @@ html[data-theme="dark"] .audio-route-check {
     place-items: center;
 }
 
-.focus-avatar ::deep .avatar {
+.focus-avatar .avatar {
     width: 9rem !important;
     height: 9rem !important;
     font-size: 2.5rem;
@@ -3318,7 +3099,7 @@ html[data-theme="dark"] .audio-route-check {
         padding: 1.25rem;
     }
 
-    .focus-avatar ::deep .avatar {
+    .focus-avatar .avatar {
         width: 6.5rem !important;
         height: 6.5rem !important;
         font-size: 1.8rem;
@@ -3340,7 +3121,7 @@ html[data-theme="dark"] .audio-route-check {
         padding: 1rem;
     }
 
-    .focus-avatar ::deep .avatar {
+    .focus-avatar .avatar {
         width: 5.25rem !important;
         height: 5.25rem !important;
         font-size: 1.5rem;

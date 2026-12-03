@@ -1,0 +1,86 @@
+<Modal IsOpen="IsOpen"
+       Title="Compartilhar link"
+       Eyebrow="CONVITE"
+       Wide="true"
+       OnClose="CloseAsync">
+    <div class="share-hub">
+        <div class="share-hub-link">
+            <span class="share-hub-link-icon"><Icon Name="link" Size="20" /></span>
+            <span class="share-hub-link-copy">
+                <strong>@RoomName</strong>
+                <span>@RoomUrl</span>
+            </span>
+            <button type="button" class="share-hub-copy" @onclick="CopyAsync">
+                <Icon Name="copy" Size="15" />
+                <span>Copiar</span>
+            </button>
+        </div>
+
+        <span class="share-hub-heading">Compartilhar usando</span>
+        <div class="share-hub-targets">
+            <a class="share-target" href="@WhatsAppShareUrl" target="_blank" rel="noreferrer">
+                <span class="share-target-badge share-target-whatsapp">WA</span>
+                <strong>WhatsApp</strong>
+            </a>
+            <a class="share-target" href="@TelegramShareUrl" target="_blank" rel="noreferrer">
+                <span class="share-target-badge share-target-telegram">TG</span>
+                <strong>Telegram</strong>
+            </a>
+            <a class="share-target" href="@EmailShareUrl">
+                <span class="share-target-badge share-target-email">@@</span>
+                <strong>E-mail</strong>
+            </a>
+            <a class="share-target" href="@FacebookShareUrl" target="_blank" rel="noreferrer">
+                <span class="share-target-badge share-target-facebook">f</span>
+                <strong>Facebook</strong>
+            </a>
+            <a class="share-target" href="@XShareUrl" target="_blank" rel="noreferrer">
+                <span class="share-target-badge share-target-x">X</span>
+                <strong>X</strong>
+            </a>
+            <a class="share-target" href="@LinkedInShareUrl" target="_blank" rel="noreferrer">
+                <span class="share-target-badge share-target-linkedin">in</span>
+                <strong>LinkedIn</strong>
+            </a>
+        </div>
+    </div>
+</Modal>
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public string RoomName { get; set; } = "Onda";
+
+    [Parameter]
+    public string RoomUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string WhatsAppShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string TelegramShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string EmailShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string FacebookShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string XShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public string LinkedInShareUrl { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback OnCopy { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private Task CopyAsync() => OnCopy.InvokeAsync();
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}
