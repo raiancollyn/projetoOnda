@@ -59,6 +59,7 @@ pairs.push(["claro", "danger", light["--danger"], "cream-deep", light["--cream-d
 pairs.push(["claro", "branco", "#ffffff", "danger-bg", light["--danger"], 4.5]);
 pairs.push(["claro", "cream", light["--cream"], "forest", light["--forest"], 4.5]);
 pairs.push(["claro", "accent-ink", "#14231f", "lime", light["--lime"], 4.5]);
+pairs.push(["claro", "download-eyebrow", "#1f6b58", "cream", light["--cream"], 4.5]);
 
 for (const [backgroundName, background] of Object.entries(darkBackgrounds)) {
     pairs.push(["escuro", "ink", darkSurface["--ink"], backgroundName, background, 4.5]);
