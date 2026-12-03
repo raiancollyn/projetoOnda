@@ -1,0 +1,217 @@
+@using Onda.Models
+
+<div class="people-panel" role="tabpanel">
+    <div class="people-panel-heading">
+        <span>@PeopleCountLabel(Participants.Count)</span>
+        <span class="people-live"><span class="live-dot"></span> na sala</span>
+    </div>
+
+    <div class="people-list">
+        @foreach (var person in Participants)
+        {
+            var isSelf = person.Id == SelfId;
+            <div class="people-row @(person.Speaking ? "is-speaking" : null)"
+                 data-peer-id="@person.Id"
+                 @key="person.Id"
+                 role="button"
+                 tabindex="0"
+                 title="@($"Colocar {person.Name} em foco")"
+                 @onclick="() => FocusAsync(person.Id)">
+                <div class="people-row-main">
+                    <div class="people-avatar-wrap">
+                        <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="39" Speaking="@person.Speaking" />
+                        @if (person.Speaking)
+                        {
+                            <span class="people-speaking-dot" aria-hidden="true"></span>
+                        }
+                    </div>
+
+                    <div class="people-copy">
+                        <span class="people-name">
+                            @person.Name
+                            @if (isSelf)
+                            {
+                                <span class="people-you">você</span>
+                            }
+                            @if (person.IsOwner)
+                            {
+                                <span class="people-host" title="Criou esta sala"><Icon Name="crown" Size="11" /></span>
+                            }
+                        </span>
+                        <span class="people-status @(person.Speaking ? "is-talking" : null) @(IsPunished(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
+                            @StatusText(person)
+                        </span>
+                    </div>
+
+                    @if (isSelf)
+                    {
+                        <button type="button" class="people-action" @onclick="OpenNameAsync" title="Alterar seu nome" aria-label="Alterar seu nome">
+                            <Icon Name="pencil" Size="15" />
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="people-action @(VolumePeerId == person.Id ? "is-open" : null)"
+                                @onclick="() => ToggleVolumeAsync(person.Id)"
+                                @onclick:stopPropagation="true"
+                                title="Ajustar volume"
+                                aria-label="@($"Ajustar volume de {person.Name}")"
+                                aria-expanded="@(VolumePeerId == person.Id ? "true" : "false")">
+                            <Icon Name="@VolumeIconFor(person.Id)" Size="16" />
+                        </button>
+                        @if (IsOwner)
+                        {
+                            <button type="button"
+                                    class="people-action people-admin-action"
+                                    @onclick="() => OpenAdminAsync(person)"
+                                    @onclick:stopPropagation="true"
+                                    title="Moderar participante"
+                                    aria-label="@($"Moderar {person.Name}")">
+                                <Icon Name="shield" Size="16" />
+                            </button>
+                        }
+                    }
+                </div>
+
+                @if (!isSelf && VolumePeerId == person.Id)
+                {
+                    <div class="volume-panel" @onclick:stopPropagation="true">
+                        <div class="volume-control">
+                            <div class="volume-control-head">
+                                <span><Icon Name="volume" Size="14" /> Voz</span>
+                                <strong>@GetVolume(VoiceChannel, person.Id)%</strong>
+                            </div>
+                            <div class="volume-slider-row">
+                                <button type="button"
+                                        class="volume-mute"
+                                        @onclick="() => ToggleMute(person.Id, VoiceChannel)"
+                                        aria-label="@(GetVolume(VoiceChannel, person.Id) == 0 ? "Reativar voz" : "Silenciar voz")">
+                                    <Icon Name="@(GetVolume(VoiceChannel, person.Id) == 0 ? "volume-off" : "volume-low")" Size="15" />
+                                </button>
+                                <input type="range"
+                                       min="0"
+                                       max="100"
+                                       step="1"
+                                       value="@GetVolume(VoiceChannel, person.Id)"
+                                       style="--volume-fill: @(GetVolume(VoiceChannel, person.Id))%"
+                                       @oninput="e => ChangeVolume(person.Id, VoiceChannel, e)"
+                                       aria-label="@($"Volume da voz de {person.Name}")" />
+                            </div>
+                        </div>
+
+                        @if (person.ScreenOn && person.ScreenWithAudio)
+                        {
+                            <div class="volume-control">
+                                <div class="volume-control-head">
+                                    <span><Icon Name="screen" Size="14" /> Áudio da tela</span>
+                                    <strong>@GetVolume(ScreenChannel, person.Id)%</strong>
+                                </div>
+                                <div class="volume-slider-row">
+                                    <button type="button"
+                                            class="volume-mute"
+                                            @onclick="() => ToggleMute(person.Id, ScreenChannel)"
+                                            aria-label="@(GetVolume(ScreenChannel, person.Id) == 0 ? "Reativar áudio da tela" : "Silenciar áudio da tela")">
+                                        <Icon Name="@(GetVolume(ScreenChannel, person.Id) == 0 ? "volume-off" : "volume-low")" Size="15" />
+                                    </button>
+                                    <input type="range"
+                                           min="0"
+                                           max="100"
+                                           step="1"
+                                           value="@GetVolume(ScreenChannel, person.Id)"
+                                           style="--volume-fill: @(GetVolume(ScreenChannel, person.Id))%"
+                                           @oninput="e => ChangeVolume(person.Id, ScreenChannel, e)"
+                                           aria-label="@($"Volume do áudio da tela de {person.Name}")" />
+                                </div>
+                                <p class="volume-note">Ajuste só o que você escuta.</p>
+                            </div>
+                        }
+                        else if (person.ScreenOn)
+                        {
+                            <p class="volume-note">Esta transmissão não tem áudio.</p>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="panel-room-card">
+        <div>
+            <span class="panel-room-label"><Icon Name="link" Size="13" /> Código da sala</span>
+            <strong>@RoomId</strong>
+        </div>
+        <button type="button" @onclick="CopyLinkAsync" title="Copiar link da sala">
+            <Icon Name="copy" Size="15" /> Copiar link
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ParticipantView> Participants { get; set; } = [];
+
+    [Parameter]
+    public string SelfId { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsOwner { get; set; }
+
+    [Parameter]
+    public string? VolumePeerId { get; set; }
+
+    [Parameter]
+    public string RoomId { get; set; } = string.Empty;
+
+    [Parameter]
+    public string VoiceChannel { get; set; } = "voice";
+
+    [Parameter]
+    public string ScreenChannel { get; set; } = "screen";
+
+    [Parameter]
+    public Func<string, string, int> GetVolume { get; set; } = (_, _) => 80;
+
+    [Parameter]
+    public Func<string, string> VolumeIconFor { get; set; } = _ => "volume";
+
+    [Parameter]
+    public Action<string, string> ToggleMute { get; set; } = (_, _) => { };
+
+    [Parameter]
+    public Action<string, string, ChangeEventArgs> ChangeVolume { get; set; } = (_, _, _) => { };
+
+    [Parameter]
+    public Func<ParticipantView, bool> IsPunished { get; set; } = _ => false;
+
+    [Parameter]
+    public Func<ParticipantView, string> StatusText { get; set; } = _ => string.Empty;
+
+    [Parameter]
+    public EventCallback<string> OnFocusParticipant { get; set; }
+
+    [Parameter]
+    public EventCallback<string> OnToggleVolume { get; set; }
+
+    [Parameter]
+    public EventCallback<ParticipantView> OnOpenAdmin { get; set; }
+
+    [Parameter]
+    public EventCallback OnOpenName { get; set; }
+
+    [Parameter]
+    public EventCallback OnCopyLink { get; set; }
+
+    private static string PeopleCountLabel(int count) =>
+        count == 1 ? "1 pessoa" : $"{count} pessoas";
+
+    private Task FocusAsync(string peerId) => OnFocusParticipant.InvokeAsync(peerId);
+
+    private Task ToggleVolumeAsync(string peerId) => OnToggleVolume.InvokeAsync(peerId);
+
+    private Task OpenAdminAsync(ParticipantView person) => OnOpenAdmin.InvokeAsync(person);
+
+    private Task OpenNameAsync() => OnOpenName.InvokeAsync();
+
+    private Task CopyLinkAsync() => OnCopyLink.InvokeAsync();
+}

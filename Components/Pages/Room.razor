@@ -802,152 +802,24 @@ else
                 }
                 else
                 {
-                    <div class="people-panel" role="tabpanel">
-                        <div class="people-panel-heading">
-                            <span>@PeopleCountLabel(_room.Participants.Count)</span>
-                            <span class="people-live"><span class="live-dot"></span> na sala</span>
-                        </div>
-
-                        <div class="people-list">
-                            @foreach (var person in _room.Participants)
-                            {
-                                var isSelf = person.Id == Guest.Id;
-                                <div class="people-row @(person.Speaking ? "is-speaking" : null)"
-                                     data-peer-id="@person.Id"
-                                     @key="person.Id"
-                                     role="button"
-                                     tabindex="0"
-                                     title="@($"Colocar {person.Name} em foco")"
-                                     @onclick="() => FocusParticipant(person.Id)">
-                                    <div class="people-row-main">
-                                        <div class="people-avatar-wrap">
-                                            <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="39" Speaking="@person.Speaking" />
-                                            @if (person.Speaking)
-                                            {
-                                                <span class="people-speaking-dot" aria-hidden="true"></span>
-                                            }
-                                        </div>
-
-                                        <div class="people-copy">
-                                            <span class="people-name">
-                                                @person.Name
-                                                @if (isSelf)
-                                                {
-                                                    <span class="people-you">você</span>
-                                                }
-                                                @if (person.IsOwner)
-                                                {
-                                                    <span class="people-host" title="Criou esta sala"><Icon Name="crown" Size="11" /></span>
-                                                }
-                                            </span>
-                                            <span class="people-status @(person.Speaking ? "is-talking" : null) @(IsPunishedNow(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
-                                                @ParticipantStatusText(person)
-                                            </span>
-                                        </div>
-
-                                        @if (isSelf)
-                                        {
-                                            <button type="button" class="people-action" @onclick="OpenNameDialog" title="Alterar seu nome" aria-label="Alterar seu nome">
-                                                <Icon Name="pencil" Size="15" />
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button"
-                                                    class="people-action @(_volumePeerId == person.Id ? "is-open" : null)"
-                                                    @onclick="() => ToggleVolumePanel(person.Id)"
-                                                    @onclick:stopPropagation="true"
-                                                    title="Ajustar volume"
-                                                    aria-label="@($"Ajustar volume de {person.Name}")"
-                                                    aria-expanded="@(_volumePeerId == person.Id ? "true" : "false")">
-                                                <Icon Name="@(VolumeIconFor(person.Id))" Size="16" />
-                                            </button>
-                                            @if (_self?.IsOwner == true)
-                                            {
-                                                <button type="button"
-                                                        class="people-action people-admin-action"
-                                                        @onclick="() => OpenAdminDialog(person)"
-                                                        @onclick:stopPropagation="true"
-                                                        title="Moderar participante"
-                                                        aria-label="@($"Moderar {person.Name}")">
-                                                    <Icon Name="shield" Size="16" />
-                                                </button>
-                                            }
-                                        }
-                                    </div>
-
-                                    @if (!isSelf && _volumePeerId == person.Id)
-                                    {
-                                        <div class="volume-panel" @onclick:stopPropagation="true">
-                                            <div class="volume-control">
-                                                <div class="volume-control-head">
-                                                    <span><Icon Name="volume" Size="14" /> Voz</span>
-                                                    <strong>@GetVolume(VoiceChannel, person.Id)%</strong>
-                                                </div>
-                                                <div class="volume-slider-row">
-                                                    <button type="button"
-                                                            class="volume-mute"
-                                                            @onclick="() => ToggleMute(person.Id, VoiceChannel)"
-                                                            aria-label="@(GetVolume(VoiceChannel, person.Id) == 0 ? "Reativar voz" : "Silenciar voz")">
-                                                        <Icon Name="@(GetVolume(VoiceChannel, person.Id) == 0 ? "volume-off" : "volume-low")" Size="15" />
-                                                    </button>
-                                                    <input type="range"
-                                                           min="0"
-                                                           max="100"
-                                                           step="1"
-                                                           value="@GetVolume(VoiceChannel, person.Id)"
-                                                           style="--volume-fill: @(GetVolume(VoiceChannel, person.Id))%"
-                                                           @oninput="e => ChangeVolume(person.Id, VoiceChannel, e)"
-                                                           aria-label="@($"Volume da voz de {person.Name}")" />
-                                                </div>
-                                            </div>
-
-                                            @if (person.ScreenOn && person.ScreenWithAudio)
-                                            {
-                                                <div class="volume-control">
-                                                    <div class="volume-control-head">
-                                                        <span><Icon Name="screen" Size="14" /> Áudio da tela</span>
-                                                        <strong>@GetVolume(ScreenChannel, person.Id)%</strong>
-                                                    </div>
-                                                    <div class="volume-slider-row">
-                                                        <button type="button"
-                                                                class="volume-mute"
-                                                                @onclick="() => ToggleMute(person.Id, ScreenChannel)"
-                                                                aria-label="@(GetVolume(ScreenChannel, person.Id) == 0 ? "Reativar áudio da tela" : "Silenciar áudio da tela")">
-                                                            <Icon Name="@(GetVolume(ScreenChannel, person.Id) == 0 ? "volume-off" : "volume-low")" Size="15" />
-                                                        </button>
-                                                        <input type="range"
-                                                               min="0"
-                                                               max="100"
-                                                               step="1"
-                                                               value="@GetVolume(ScreenChannel, person.Id)"
-                                                               style="--volume-fill: @(GetVolume(ScreenChannel, person.Id))%"
-                                                               @oninput="e => ChangeVolume(person.Id, ScreenChannel, e)"
-                                                               aria-label="@($"Volume do áudio da tela de {person.Name}")" />
-                                                    </div>
-                                                    <p class="volume-note">Ajuste só o que você escuta.</p>
-                                                </div>
-                                            }
-                                            else if (person.ScreenOn)
-                                            {
-                                                <p class="volume-note">Esta transmissão não tem áudio.</p>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        </div>
-
-                        <div class="panel-room-card">
-                            <div>
-                                <span class="panel-room-label"><Icon Name="link" Size="13" /> Código da sala</span>
-                                <strong>@_room.Id</strong>
-                            </div>
-                            <button type="button" @onclick="CopyRoomLinkAsync" title="Copiar link da sala">
-                                <Icon Name="copy" Size="15" /> Copiar link
-                            </button>
-                        </div>
-                    </div>
+                    <RoomPeoplePanel Participants="_room.Participants"
+                                     SelfId="@Guest.Id"
+                                     IsOwner="@(_self?.IsOwner == true)"
+                                     VolumePeerId="@_volumePeerId"
+                                     RoomId="@_room.Id"
+                                     VoiceChannel="@VoiceChannel"
+                                     ScreenChannel="@ScreenChannel"
+                                     GetVolume="GetVolume"
+                                     VolumeIconFor="VolumeIconFor"
+                                     ToggleMute="ToggleMute"
+                                     ChangeVolume="ChangeVolume"
+                                     IsPunished="IsPunishedNow"
+                                     StatusText="ParticipantStatusText"
+                                     OnFocusParticipant="FocusParticipant"
+                                     OnToggleVolume="ToggleVolumePanel"
+                                     OnOpenAdmin="OpenAdminDialog"
+                                     OnOpenName="OpenNameDialog"
+                                     OnCopyLink="CopyRoomLinkAsync" />
                 }
             </aside>
         </main>
