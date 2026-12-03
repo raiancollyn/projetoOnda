@@ -1,0 +1,130 @@
+@using Onda.Models
+@inject IJSRuntime JS
+
+<div class="chat-panel" role="tabpanel">
+    <div class="chat-scroll" @ref="_scrollRef">
+        <div class="chat-log" role="log" aria-live="polite">
+            @foreach (var message in Messages)
+            {
+                if (message.IsSystem)
+                {
+                    <div class="chat-system" @key="message.Id">
+                        <span>@message.Text</span>
+                        <time>@FormatTime(message.SentAt)</time>
+                    </div>
+                }
+                else
+                {
+                    var isMine = message.SenderId == SelfId;
+                    var sender = Participants.FirstOrDefault(p => p.Id == message.SenderId);
+                    <div class="chat-message @(isMine ? "is-mine" : null)" @key="message.Id">
+                        @if (!isMine)
+                        {
+                            <Avatar Name="@message.SenderName" Tone="@(sender?.ColorIndex ?? 0)" Size="28" />
+                        }
+                        <div class="chat-message-copy">
+                            <div class="chat-message-meta">
+                                <strong>@(isMine ? "Você" : message.SenderName)</strong>
+                                <time>@FormatTime(message.SentAt)</time>
+                            </div>
+                            <p>@message.Text</p>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        @if (!HasUserMessages)
+        {
+            <div class="chat-empty chat-welcome">
+                <span><Icon Name="chat" Size="22" /></span>
+                <h3>Comece a conversa.</h3>
+                <p>Um oi abre portas. Escreva a primeira mensagem e deixe a sala mais viva.</p>
+            </div>
+        }
+    </div>
+
+    <form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault="true">
+        <label class="visually-hidden" for="chat-input">Mensagem para a sala</label>
+        <textarea id="chat-input"
+                  class="chat-input"
+                  data-chat-input="true"
+                  rows="1"
+                  maxlength="1000"
+                  placeholder="@(Enabled ? "Escreva uma mensagem..." : "O administrador bloqueou seu chat.")"
+                  disabled="@(!Enabled || Sending)"
+                  value="@Value"
+                  @oninput="HandleInputAsync"></textarea>
+        <button type="submit"
+                class="chat-send"
+                disabled="@(!CanSend)"
+                aria-label="Enviar mensagem">
+            <Icon Name="send" Size="17" />
+        </button>
+    </form>
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <p class="chat-error" role="alert">@Error</p>
+    }
+    else
+    {
+        <p class="chat-hint">Enter envia · Shift + Enter quebra linha</p>
+    }
+</div>
+
+@code {
+    private ElementReference _scrollRef;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChatMessageView> Messages { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ParticipantView> Participants { get; set; } = [];
+
+    [Parameter]
+    public string? SelfId { get; set; }
+
+    [Parameter]
+    public bool Enabled { get; set; } = true;
+
+    [Parameter]
+    public bool Sending { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnSend { get; set; }
+
+    private bool CanSend => Enabled && !Sending && !string.IsNullOrWhiteSpace(Value);
+
+    private bool HasUserMessages => Messages.Any(message => !message.IsSystem);
+
+    public async ValueTask ScrollToBottomAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("onda.scrollToBottom", _scrollRef);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // A rolagem é um extra; o chat funciona sem ela.
+        }
+    }
+
+    private Task HandleInputAsync(ChangeEventArgs args) =>
+        ValueChanged.HasDelegate
+            ? ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty)
+            : Task.CompletedTask;
+
+    private Task SendAsync() => OnSend.InvokeAsync();
+
+    private static string FormatTime(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("HH:mm");
+}

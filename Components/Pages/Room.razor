@@ -918,76 +918,15 @@ else
 
                 @if (_showChat)
                 {
-                    <div class="chat-panel" role="tabpanel">
-                        <div class="chat-scroll" @ref="_chatMessagesRef">
-                            <div class="chat-log" role="log" aria-live="polite">
-                                @foreach (var message in _messages)
-                                {
-                                    if (message.IsSystem)
-                                    {
-                                        <div class="chat-system" @key="message.Id">
-                                            <span>@message.Text</span>
-                                            <time>@FormatTime(message.SentAt)</time>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        var isMine = message.SenderId == Guest.Id;
-                                        var sender = _room.Participants.FirstOrDefault(p => p.Id == message.SenderId);
-                                        <div class="chat-message @(isMine ? "is-mine" : null)" @key="message.Id">
-                                            @if (!isMine)
-                                            {
-                                                <Avatar Name="@message.SenderName" Tone="@(sender?.ColorIndex ?? 0)" Size="28" />
-                                            }
-                                            <div class="chat-message-copy">
-                                                <div class="chat-message-meta">
-                                                    <strong>@(isMine ? "Você" : message.SenderName)</strong>
-                                                    <time>@FormatTime(message.SentAt)</time>
-                                                </div>
-                                                <p>@message.Text</p>
-                                            </div>
-                                        </div>
-                                    }
-                                }
-                            </div>
-
-                            @if (!HasUserMessages)
-                            {
-                                <div class="chat-empty chat-welcome">
-                                    <span><Icon Name="chat" Size="22" /></span>
-                                    <h3>Comece a conversa.</h3>
-                                    <p>Um oi abre portas. Escreva a primeira mensagem e deixe a sala mais viva.</p>
-                                </div>
-                            }
-                        </div>
-
-                        <form class="chat-composer" @onsubmit="SendChatAsync" @onsubmit:preventDefault="true">
-                            <label class="visually-hidden" for="chat-input">Mensagem para a sala</label>
-                            <textarea id="chat-input"
-                                      class="chat-input"
-                                      data-chat-input="true"
-                                      rows="1"
-                                      maxlength="1000"
-                                      placeholder="@(CanUseChat ? "Escreva uma mensagem..." : "O administrador bloqueou seu chat.")"
-                                      disabled="@(!CanUseChat || _chatSending)"
-                                      @bind="_chatDraft"
-                                      @bind:event="oninput"></textarea>
-                            <button type="submit"
-                                    class="chat-send"
-                                    disabled="@(!CanSendChat || _chatSending)"
-                                    aria-label="Enviar mensagem">
-                                <Icon Name="send" Size="17" />
-                            </button>
-                        </form>
-                        @if (!string.IsNullOrWhiteSpace(_chatError))
-                        {
-                            <p class="chat-error" role="alert">@_chatError</p>
-                        }
-                        else
-                        {
-                            <p class="chat-hint">Enter envia · Shift + Enter quebra linha</p>
-                        }
-                    </div>
+                    <RoomChatPanel @ref="_chatPanel"
+                                   Messages="_messages"
+                                   Participants="_room.Participants"
+                                   SelfId="@Guest.Id"
+                                   Enabled="CanUseChat"
+                                   Sending="_chatSending"
+                                   Error="@_chatError"
+                                   @bind-Value="_chatDraft"
+                                   OnSend="SendChatAsync" />
                 }
                 else
                 {
@@ -2325,7 +2264,7 @@ else
     private bool _showChat;
     private int _unreadChat;
     private bool _scrollChatPending;
-    private ElementReference _chatMessagesRef;
+    private RoomChatPanel? _chatPanel;
     private string _chatDraft = string.Empty;
     private string? _chatError;
     private bool _chatSending;
@@ -2570,8 +2509,6 @@ else
     private bool ShowWebInstallOption =>
         ShowCompanionAppOption && !_installStandalone;
 
-    private bool CanSendChat => CanUseChat && !string.IsNullOrWhiteSpace(_chatDraft);
-
     private bool CanUseChat => _self is null || !_self.ChatBlocked;
 
     private bool CanUseMic =>
@@ -2593,8 +2530,6 @@ else
         _moderationTarget is null
             ? null
             : _room?.Participants.FirstOrDefault(p => p.Id == _moderationTarget.Id);
-
-    private bool HasUserMessages => _messages.Any(message => !message.IsSystem);
 
     private string QuietStageSubtitle =>
         _room is null
@@ -5286,19 +5221,12 @@ else
         }
 
         _scrollChatPending = false;
-        if (!_showChat)
+        if (!_showChat || _chatPanel is null)
         {
             return;
         }
 
-        try
-        {
-            await JS.InvokeVoidAsync("onda.scrollToBottom", _chatMessagesRef);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            // Scrolling is a progressive enhancement.
-        }
+        await _chatPanel.ScrollToBottomAsync();
     }
 
     private async Task JoinFromGateAsync()
@@ -6499,9 +6427,6 @@ else
 
     private static string PeopleCountLabel(int count) =>
         count == 1 ? "1 pessoa" : $"{count} pessoas";
-
-    private static string FormatTime(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("HH:mm");
 
     public async ValueTask DisposeAsync()
     {
