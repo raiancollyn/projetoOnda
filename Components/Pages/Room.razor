@@ -387,6 +387,13 @@ else
                         <span>@_jsError O chat e a lista de pessoas continuam funcionando.</span>
                     </div>
                 }
+                else if (_mediaReconnecting)
+                {
+                    <div class="stage-banner">
+                        <Icon Name="wifi" Size="17" />
+                        <span>Reconectando ao servidor de mídia…</span>
+                    </div>
+                }
                 else if (_audioBlocked)
                 {
                     <div class="stage-banner">
@@ -2275,6 +2282,7 @@ else
     private bool _secondTabChecked;
     private bool _secondTabWarning;
     private string? _joinPassword;
+    private bool _mediaReconnecting;
     private bool _presenceRejoinBusy;
     private bool _visibilityListenerInstalled;
     private CancellationTokenSource? _presenceLoopCts;
@@ -4448,6 +4456,13 @@ else
         }
 
         Toasts.Show(string.IsNullOrWhiteSpace(message) ? "Não foi possível acessar esse dispositivo." : message, ToastKind.Error, 6500);
+
+        if (string.Equals(context, "connection", StringComparison.Ordinal))
+        {
+            _mediaReconnecting = false;
+            StateHasChanged();
+        }
+
         return Task.CompletedTask;
     }
 
@@ -4459,10 +4474,8 @@ else
             return Task.CompletedTask;
         }
 
-        Toasts.Show(
-            "Conexão com o servidor de mídia caiu. Tentando reconectar...",
-            ToastKind.Info,
-            5000);
+        _mediaReconnecting = true;
+        StateHasChanged();
         return Task.CompletedTask;
     }
 
@@ -4473,6 +4486,9 @@ else
         {
             return Task.CompletedTask;
         }
+
+        _mediaReconnecting = false;
+        StateHasChanged();
 
         if (!string.IsNullOrWhiteSpace(message))
         {

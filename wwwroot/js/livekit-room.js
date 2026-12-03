@@ -56,6 +56,7 @@ let reconnectTimer = null;
 let reconnectAttempts = 0;
 let reconnectIntent = null;
 let replacingRoom = false;
+let reconnecting = false;
 let heartbeatTimer = null;
 let visibilityHandler = null;
 let pageHideHandler = null;
@@ -438,11 +439,14 @@ function disposeLocalTracks() {
 }
 
 function scheduleReconnect(intent) {
-    if (reconnectTimer || !connectUrl || !connectToken) {
+    if (!connectUrl || !connectToken || reconnecting) {
         return;
     }
 
-    reconnectIntent = intent;
+    // O SDK emite Disconnected mais de uma vez. O guarda acima evita que o
+    // segundo evento sobrescreva a intencao (mic/camera) com o estado zerado.
+    reconnecting = true;
+    reconnectIntent = intent || { mic: false, camera: false, screen: false };
     reconnectAttempts = 0;
     notify("OnMediaReconnecting");
     void attemptReconnect();
@@ -490,6 +494,7 @@ async function attemptReconnect() {
 
         const intent = reconnectIntent || {};
         reconnectIntent = null;
+        reconnecting = false;
 
         if (intent.mic) {
             await acquireMicrophone(true);
@@ -526,6 +531,7 @@ export async function disposeRoom() {
         reconnectTimer = null;
     }
     reconnectIntent = null;
+    reconnecting = false;
     connectToken = "";
     stopHeartbeat();
     removePageLifecycle();
