@@ -55,6 +55,7 @@ let connectRtcConfig = null;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
 let reconnectIntent = null;
+let replacingRoom = false;
 let heartbeatTimer = null;
 let visibilityHandler = null;
 let pageHideHandler = null;
@@ -346,7 +347,7 @@ function bindRoomEvents(activeRoom) {    activeRoom.on(RoomEvent.TrackSubscribed
     });
     activeRoom.on(RoomEvent.Disconnected, (reason) => {
         reconnectInProgress = false;
-        if (!initialized || intentionalViewerReconnect) {
+        if (!initialized || intentionalViewerReconnect || replacingRoom) {
             return;
         }
 
@@ -376,6 +377,8 @@ function bindRoomEvents(activeRoom) {    activeRoom.on(RoomEvent.TrackSubscribed
 }
 
 async function openRoom() {
+    await disposeRoomInstance();
+
     room = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -445,6 +448,34 @@ function scheduleReconnect(intent) {
     void attemptReconnect();
 }
 
+/**
+ * Fecha a Room anterior antes de criar outra. Sem isso o RTCEngine antigo
+ * continua tentando reconectar em segundo plano e varias sessoes disputam a
+ * mesma identidade no LiveKit, o que impede a recuperacao.
+ */
+async function disposeRoomInstance() {
+    const stale = room;
+    room = null;
+    if (!stale) {
+        return;
+    }
+
+    replacingRoom = true;
+    try {
+        stale.removeAllListeners();
+    } catch {
+        // Ignore.
+    }
+
+    try {
+        await stale.disconnect();
+    } catch {
+        // Already closed.
+    } finally {
+        replacingRoom = false;
+    }
+}
+
 async function attemptReconnect() {
     reconnectTimer = null;
     if (!initialized || !connectUrl || !connectToken) {
@@ -480,6 +511,7 @@ async function attemptReconnect() {
         }
 
         console.warn("Onda: LiveKit reconnect attempt failed", error);
+        await disposeRoomInstance();
         const delay = Math.min(15000, 1000 * Math.pow(1.7, Math.min(reconnectAttempts, 8)));
         reconnectTimer = window.setTimeout(() => {
             void attemptReconnect();
