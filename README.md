@@ -135,6 +135,14 @@ O que já está coberto:
 
 O workflow `.github/workflows/tests.yml` roda a suíte em cada push na `main` e em pull requests.
 
+### Contraste das cores
+
+```powershell
+node tools\contrast-check.mjs
+```
+
+O script lê os tokens direto de `wwwroot/app.css` e `wwwroot/theme.css` e confere os pares de texto/fundo nos dois temas contra o mínimo **WCAG AA (4.5:1)**. Ele sai com código de erro quando algum par fica abaixo, e também roda no CI.
+
 ## Arquitetura
 
 ```

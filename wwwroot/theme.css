@@ -11,6 +11,8 @@ html[data-theme="light"] {
 html[data-theme="dark"] {
     color-scheme: dark;
     background: #0c1916;
+    /* Vermelho claro o suficiente para texto pequeno sobre fundo escuro. */
+    --danger: #ff8a75;
 }
 
 html[data-theme="dark"] body {
@@ -234,7 +236,8 @@ html[data-theme="dark"] .modal-card {
     --ink: #f7f3eb;
     --ink-2: #e9f1eb;
     --ink-soft: rgba(247, 243, 235, 0.64);
-    --ink-muted: rgba(247, 243, 235, 0.43);
+    --ink-muted: rgba(247, 243, 235, 0.52);
+    --danger: #ff8a75;
     --line: rgba(247, 243, 235, 0.12);
     --line-strong: rgba(247, 243, 235, 0.24);
     --cream: #11231e;
@@ -490,7 +493,8 @@ html[data-theme="dark"] .home {
     --ink: #f7f3eb;
     --ink-2: #e9f1eb;
     --ink-soft: rgba(247, 243, 235, 0.64);
-    --ink-muted: rgba(247, 243, 235, 0.43);
+    --ink-muted: rgba(247, 243, 235, 0.52);
+    --danger: #ff8a75;
     --line: rgba(247, 243, 235, 0.11);
     --line-strong: rgba(247, 243, 235, 0.23);
     --paper: #11231e;
@@ -1295,7 +1299,8 @@ html[data-theme="dark"] .error-page,
 html[data-theme="dark"] .notfound-page {
     --ink: #f7f3eb;
     --ink-soft: rgba(247, 243, 235, 0.64);
-    --ink-muted: rgba(247, 243, 235, 0.43);
+    --ink-muted: rgba(247, 243, 235, 0.52);
+    --danger: #ff8a75;
     --line: rgba(247, 243, 235, 0.11);
     background:
         radial-gradient(circle at 82% 16%, rgba(255, 111, 89, 0.1), transparent 26rem),
@@ -1393,3 +1398,8 @@ html[data-theme="light"] .admin-inline-form select option {
     background-color: #fffdf8;
     color: #14231f;
 }
+/* Fundo claro pede texto escuro no botão de perigo do tema escuro. */
+html[data-theme="dark"] .button-danger {
+    color: #14231f;
+}
+
