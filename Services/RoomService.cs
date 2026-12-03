@@ -615,20 +615,33 @@ public sealed class RoomService
             }
             else if (room.HasPassword && !string.Equals(room.OwnerId, guestId, StringComparison.Ordinal) && !handoffBypass)
             {
-                if (IsPasswordLockedLocked(code, now, out var retryAfter))
+                if (HasStoredRoomAccess(room, guestId))
+                {
+                    // O convidado já provou a senha atual desta sala. Vale para
+                    // reentradas após restart do site ou fechamento da aba.
+                    ResetPasswordFailuresLocked(code);
+                }
+                else if (IsPasswordLockedLocked(code, now, out var retryAfter))
                 {
                     status = JoinRoomStatus.WrongPassword;
                     error = $"Muitas tentativas. Tente novamente em {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} segundos.";
                 }
-                else if (string.IsNullOrWhiteSpace(password) || !VerifyPassword(password, room))
+                else if (!string.IsNullOrWhiteSpace(password) && VerifyPassword(password, room))
                 {
-                    RegisterPasswordFailureLocked(code, now);
-                    status = JoinRoomStatus.WrongPassword;
-                    error = "Senha incorreta. Tente novamente.";
+                    ResetPasswordFailuresLocked(code);
+                    StoreRoomAccess(room, guestId, now);
                 }
                 else
                 {
-                    ResetPasswordFailuresLocked(code);
+                    // Só conta tentativa quando uma senha foi realmente enviada.
+                    // A checagem automática de reentrada não pode travar a sala.
+                    if (!string.IsNullOrWhiteSpace(password))
+                    {
+                        RegisterPasswordFailureLocked(code, now);
+                    }
+
+                    status = JoinRoomStatus.WrongPassword;
+                    error = "Senha incorreta. Tente novamente.";
                 }
             }
 
@@ -1657,6 +1670,7 @@ public sealed class RoomService
             var ownerName = room.Participants.GetValueOrDefault(ownerId)?.Name ?? room.OwnerName;
             room.Participants.Remove(targetId);
             EndVisitLocked(room, targetId, now);
+            TryRevokeRoomAccess(room.Id, targetId);
             SetNoticeLocked(
                 room.Id,
                 targetId,
@@ -1767,6 +1781,7 @@ public sealed class RoomService
 
             room.Participants.Remove(targetId);
             EndVisitLocked(room, targetId, now);
+            TryRevokeRoomAccess(room.Id, targetId);
             SetNoticeLocked(
                 room.Id,
                 targetId,
@@ -2199,6 +2214,83 @@ public sealed class RoomService
             HashAlgorithmName.SHA256,
             PasswordHashBytes);
         return Convert.ToBase64String(hash);
+    }
+
+    /// <summary>
+    /// Identifica a senha atual da sala. Se o dono trocar a senha, as
+    /// autorizações antigas deixam de valer automaticamente.
+    /// </summary>
+    private static string PasswordFingerprint(RoomState room)
+    {
+        if (room.PasswordHash is null)
+        {
+            return string.Empty;
+        }
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(room.PasswordHash);
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
+
+    private bool HasStoredRoomAccess(RoomState room, string guestId)
+    {
+        if (room.PasswordHash is null || string.IsNullOrWhiteSpace(guestId))
+        {
+            return false;
+        }
+
+        try
+        {
+            return _chatStore.HasRoomAccess(room.Id, guestId, PasswordFingerprint(room));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not read the stored room access for {RoomCode}.", room.Id);
+            return false;
+        }
+    }
+
+    private void StoreRoomAccess(RoomState room, string guestId, DateTimeOffset now)
+    {
+        if (room.PasswordHash is null || string.IsNullOrWhiteSpace(guestId))
+        {
+            return;
+        }
+
+        try
+        {
+            _chatStore.GrantRoomAccess(room.Id, guestId, PasswordFingerprint(room), now);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not store the room access for {RoomCode}.", room.Id);
+        }
+    }
+
+    /// <summary>
+    /// Esquece a senha já validada por este convidado. Usado quando ele sai da
+    /// sala por vontade própria, é expulso ou banido.
+    /// </summary>
+    public void RevokeRoomAccess(string? rawCode, string guestId)
+    {
+        var code = InputRules.NormalizeRoomCode(rawCode);
+        if (code is null || string.IsNullOrWhiteSpace(guestId))
+        {
+            return;
+        }
+
+        TryRevokeRoomAccess(code, guestId);
+    }
+
+    private void TryRevokeRoomAccess(string roomId, string guestId)
+    {
+        try
+        {
+            _chatStore.RevokeRoomAccess(roomId, guestId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not revoke the room access for {RoomCode}.", roomId);
+        }
     }
 
     private static bool VerifyPassword(string password, RoomState room)

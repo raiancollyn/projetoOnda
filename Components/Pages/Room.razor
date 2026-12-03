@@ -2671,7 +2671,9 @@ else
             return;
         }
 
-        if ((!_roomInfo.RequiresPassword || _handoffBypass) && !_roomInfo.IsFull)
+        // Tenta entrar mesmo em sala com senha: o servidor aceita quando este
+        // convidado já validou a senha atual (reentrada após restart ou F5).
+        if (!_roomInfo.IsFull)
         {
             var result = Rooms.JoinRoom(
                 Code,
@@ -2692,10 +2694,15 @@ else
                     result.Ban?.ExpiresAt,
                     result.Ban?.Permanent ?? true));
             }
-            else
+            else if (result.Status != JoinRoomStatus.WrongPassword)
             {
                 _roomInfo = Rooms.GetRoomInfo(Code, Guest.Id) ?? _roomInfo;
                 _gateError = result.Error ?? "Não foi possível entrar na sala.";
+            }
+            else
+            {
+                // Senha necessária: mostra o gate sem erro na primeira visita.
+                _roomInfo = Rooms.GetRoomInfo(Code, Guest.Id) ?? _roomInfo;
             }
         }
 
@@ -5792,6 +5799,8 @@ else
         }
 
         _showExitDialog = false;
+        // Saída explícita: a próxima entrada pede a senha novamente.
+        Rooms.RevokeRoomAccess(Code, Guest.Id);
         await DisableRoomExitGuardAsync();
         await LeaveRoomAsync();
     }

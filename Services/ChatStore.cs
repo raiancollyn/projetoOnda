@@ -476,6 +476,53 @@ public sealed class ChatStore
         return ids;
     }
 
+    /// <summary>
+    /// True when this guest already proved the current room password. The grant
+    /// survives restarts so a redeploy does not send everyone back to the gate.
+    /// </summary>
+    public bool HasRoomAccess(string roomId, string guestId, string passwordFingerprint)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT 1 FROM room_access
+            WHERE room_id = $roomId AND guest_id = $guestId AND password_fingerprint = $fingerprint
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$roomId", roomId);
+        command.Parameters.AddWithValue("$guestId", guestId);
+        command.Parameters.AddWithValue("$fingerprint", passwordFingerprint);
+        return command.ExecuteScalar() is not null;
+    }
+
+    public void GrantRoomAccess(string roomId, string guestId, string passwordFingerprint, DateTimeOffset now)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO room_access (room_id, guest_id, password_fingerprint, granted_at_ms)
+            VALUES ($roomId, $guestId, $fingerprint, $now)
+            ON CONFLICT(room_id, guest_id) DO UPDATE SET
+                password_fingerprint = excluded.password_fingerprint,
+                granted_at_ms = excluded.granted_at_ms;
+            """;
+        command.Parameters.AddWithValue("$roomId", roomId);
+        command.Parameters.AddWithValue("$guestId", guestId);
+        command.Parameters.AddWithValue("$fingerprint", passwordFingerprint);
+        command.Parameters.AddWithValue("$now", now.ToUnixTimeMilliseconds());
+        command.ExecuteNonQuery();
+    }
+
+    public void RevokeRoomAccess(string roomId, string guestId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM room_access WHERE room_id = $roomId AND guest_id = $guestId;";
+        command.Parameters.AddWithValue("$roomId", roomId);
+        command.Parameters.AddWithValue("$guestId", guestId);
+        command.ExecuteNonQuery();
+    }
+
     public void AppendMessage(
         string roomId,
         string? senderId,
@@ -576,6 +623,14 @@ public sealed class ChatStore
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
 
+        using (var deleteAccess = connection.CreateCommand())
+        {
+            deleteAccess.Transaction = transaction;
+            deleteAccess.CommandText = "DELETE FROM room_access WHERE room_id = $roomId;";
+            deleteAccess.Parameters.AddWithValue("$roomId", roomId);
+            deleteAccess.ExecuteNonQuery();
+        }
+
         using (var deleteVisits = connection.CreateCommand())
         {
             deleteVisits.Transaction = transaction;
@@ -620,6 +675,13 @@ public sealed class ChatStore
     {
         using var connection = OpenConnection();
         using var transaction = connection.BeginTransaction();
+
+        using (var deleteAccess = connection.CreateCommand())
+        {
+            deleteAccess.Transaction = transaction;
+            deleteAccess.CommandText = "DELETE FROM room_access;";
+            deleteAccess.ExecuteNonQuery();
+        }
 
         using (var deleteVisits = connection.CreateCommand())
         {
@@ -701,6 +763,15 @@ public sealed class ChatStore
 
                 CREATE INDEX IF NOT EXISTS ix_room_visits_room_guest
                     ON room_visits(room_id, guest_id, joined_at_ms);
+
+                CREATE TABLE IF NOT EXISTS room_access (
+                    room_id TEXT NOT NULL,
+                    guest_id TEXT NOT NULL,
+                    password_fingerprint TEXT NOT NULL,
+                    granted_at_ms INTEGER NOT NULL,
+                    PRIMARY KEY (room_id, guest_id),
+                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+                );
 
                 CREATE TABLE IF NOT EXISTS guest_identities (
                     token_hash TEXT NOT NULL PRIMARY KEY,
