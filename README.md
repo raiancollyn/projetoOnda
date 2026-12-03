@@ -128,7 +128,7 @@ O que já está coberto:
 - criação de sala e entrada com ou sem senha;
 - bloqueio progressivo após 5 senhas erradas e a reentrada automática que não conta como falha;
 - senha lembrada entre restarts, revogada ao sair, ao ser expulso ou banido, e expirada após 30 dias;
-- sala cheia, limite de mensagens por janela e token de presença;
+- sala cheia, limite de mensagens por janela, token de presença e limite de presença por participante;
 - expurgo de presença por inatividade e por ausência de heartbeat do cliente;
 - transferência de sessão para o desktop (token de uso único, expiração e bypass da senha);
 - banimento por dispositivo, com expiração, revogação da senha e remoção;

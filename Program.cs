@@ -29,6 +29,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RoomService>();
 builder.Services.AddSingleton<GuestIdentityStore>();
+builder.Services.AddSingleton<PresenceRateLimiter>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<GuestSession>();
 builder.Services.AddScoped<PresenceWatchdog>();
@@ -49,18 +50,23 @@ if (builder.Configuration.GetValue("Security:TrustForwardedHeaders", false))
         options.KnownProxies.Clear();
     });
 }
+var presenceIpPerMinute = Math.Max(
+    1,
+    builder.Configuration.GetValue("Security:PresenceIpPerMinute", 3000));
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    // Heartbeats, media/speaking updates and native pings are frequent but small.
-    // The limit is per IP and intentionally generous for shared NAT networks.
+    // Coarse anti-abuse ceiling per IP. The per-participant limit lives in
+    // PresenceRateLimiter and runs after authentication, so a shared NAT does
+    // not put every person in the same bucket.
     options.AddPolicy("presence", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 600,
+                PermitLimit = presenceIpPerMinute,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true

@@ -48,7 +48,8 @@ public static class PresenceEndpoints
             PresencePing? ping,
             HttpContext context,
             RoomService rooms,
-            GuestIdentityStore identities) =>
+            GuestIdentityStore identities,
+            PresenceRateLimiter limiter) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -62,6 +63,11 @@ public static class PresenceEndpoints
                 return Unauthorized();
             }
 
+            if (LimitParticipant(limiter, ping.RoomId, ping.GuestId) is { } limited)
+            {
+                return limited;
+            }
+
             rooms.TouchFromClient(ping.RoomId, ping.GuestId);
             return Results.NoContent();
         }).RequireRateLimiting("presence");
@@ -70,7 +76,8 @@ public static class PresenceEndpoints
             NativeMediaPing? ping,
             HttpContext context,
             RoomService rooms,
-            GuestIdentityStore identities) =>
+            GuestIdentityStore identities,
+            PresenceRateLimiter limiter) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -92,6 +99,11 @@ public static class PresenceEndpoints
                 return Unauthorized();
             }
 
+            if (LimitParticipant(limiter, ping.RoomId, ping.GuestId) is { } limited)
+            {
+                return limited;
+            }
+
             rooms.TouchNativeMedia(
                 ping.RoomId,
                 ping.GuestId,
@@ -105,7 +117,8 @@ public static class PresenceEndpoints
             MediaStatePing? ping,
             HttpContext context,
             RoomService rooms,
-            GuestIdentityStore identities) =>
+            GuestIdentityStore identities,
+            PresenceRateLimiter limiter) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -117,6 +130,11 @@ public static class PresenceEndpoints
             if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
             {
                 return Unauthorized();
+            }
+
+            if (LimitParticipant(limiter, ping.RoomId, ping.GuestId) is { } limited)
+            {
+                return limited;
             }
 
             rooms.UpdateMediaState(
@@ -133,7 +151,8 @@ public static class PresenceEndpoints
             SpeakingPing? ping,
             HttpContext context,
             RoomService rooms,
-            GuestIdentityStore identities) =>
+            GuestIdentityStore identities,
+            PresenceRateLimiter limiter) =>
         {
             if (ping is null ||
                 string.IsNullOrWhiteSpace(ping.RoomId) ||
@@ -145,6 +164,11 @@ public static class PresenceEndpoints
             if (!IsAuthorized(context, rooms, identities, ping.RoomId, ping.GuestId, ping.Token, requireToken))
             {
                 return Unauthorized();
+            }
+
+            if (LimitParticipant(limiter, ping.RoomId, ping.GuestId) is { } limited)
+            {
+                return limited;
             }
 
             rooms.UpdateSpeaking(ping.RoomId, ping.GuestId, ping.Speaking);
@@ -213,6 +237,16 @@ public static class PresenceEndpoints
     private static IResult Unauthorized() =>
         // A JSON body keeps StatusCodePages from re-executing the 401 as a page.
         Results.Json(new { error = "presence_unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+
+    private static IResult? LimitParticipant(
+        PresenceRateLimiter limiter,
+        string roomId,
+        string guestId) =>
+        limiter.TryAcquire(roomId, guestId)
+            ? null
+            : Results.Json(
+                new { error = "presence_rate_limited" },
+                statusCode: StatusCodes.Status429TooManyRequests);
 
     private static string? ResolveToken(HttpContext context, string? bodyToken)
     {

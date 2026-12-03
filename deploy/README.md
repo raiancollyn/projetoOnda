@@ -211,6 +211,8 @@ Security__TrustForwardedHeaders=true
 - `Security__RequirePresenceToken`: recusa heartbeats de presença sem cookie ou token válido. Já vem **ligado**; desligue apenas se ainda houver app Android anterior à 0.2.18 em uso (essas versões enviam presença sem token e ficariam invisíveis durante chamadas nativas).
 - `Security__CspEnforce`: aplica a CSP completa. Já vem **ligado**; para investigar uma violação sem bloquear, defina `false` e a política volta para `Content-Security-Policy-Report-Only`.
 - `Security__TrustForwardedHeaders`: confia em `X-Forwarded-For/Proto` de qualquer origem. Use apenas quando o app não estiver exposto diretamente (atrás do Caddy/nginx do próprio deploy). No Docker, `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` já cobre esse caso.
+- `Security__PresenceParticipantPerMinute`: heartbeats e atualizações de mídia por participante (padrão **600**). Como o limite é por sala/pessoa, várias pessoas atrás do mesmo NAT não competem pelo mesmo espaço.
+- `Security__PresenceIpPerMinute`: teto por IP para pedidos de presença (padrão **3000**). Serve apenas como proteção contra abuso antes da autenticação.
 
 ## Notas
 
