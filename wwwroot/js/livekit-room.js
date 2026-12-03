@@ -49,6 +49,12 @@ let roomId = "";
 let selfId = "";
 let presenceToken = "";
 let reconnectInProgress = false;
+let connectUrl = "";
+let connectToken = "";
+let connectRtcConfig = null;
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+let reconnectIntent = null;
 let heartbeatTimer = null;
 let visibilityHandler = null;
 let pageHideHandler = null;
@@ -286,6 +292,90 @@ export async function initialize(ref, roomCode, guestId, config = {}) {
         installViewerVisibility();
     }
 
+    connectUrl = config.livekitUrl;
+    connectToken = config.livekitToken;
+    connectRtcConfig = (() => {
+        const customIceServers = buildCustomIceServers(config.iceServers);
+        return customIceServers.length > 0 ? { iceServers: customIceServers } : null;
+    })();
+
+    try {
+        await openRoom();
+    } catch (error) {
+        console.warn("Onda: LiveKit connection failed", error);
+        notifyError(
+            "connection",
+            "Não foi possível conectar ao servidor de mídia. O chat e a lista de pessoas continuam funcionando."
+        );
+        return false;
+    }
+
+    if (!viewerMode) {
+        notifyAudioBlocked(!room.canPlaybackAudio);
+    }
+
+    // Let the room paint before the browser permission prompt appears.
+    if (!viewerMode) {
+        window.setTimeout(() => {
+            if (initialized && room) {
+                void acquireMicrophone(true);
+            }
+        }, 220);
+    }
+
+    return true;
+}
+
+function bindRoomEvents(activeRoom) {    activeRoom.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
+    activeRoom.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
+    activeRoom.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+    activeRoom.on(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakersChanged);
+    ensurePipObserver();
+    activeRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+        if (!initialized || !room) {
+            return;
+        }
+
+        notifyAudioBlocked(!room.canPlaybackAudio);
+    });
+    activeRoom.on(RoomEvent.Reconnecting, () => {
+        reconnectInProgress = true;
+    });
+    activeRoom.on(RoomEvent.Reconnected, () => {
+        reconnectInProgress = false;
+    });
+    activeRoom.on(RoomEvent.Disconnected, (reason) => {
+        reconnectInProgress = false;
+        if (!initialized || intentionalViewerReconnect) {
+            return;
+        }
+
+        const intent = {
+            mic: Boolean(local.micOn),
+            camera: Boolean(local.cameraOn),
+            screen: Boolean(local.screenOn)
+        };
+
+        disposeLocalTracks();
+        resetLocalMediaState();
+
+        if (reason === "duplicate_identity") {
+            notifyError(
+                "connection",
+                "Esta sessão foi aberta em outra janela. A chamada foi desconectada."
+            );
+            return;
+        }
+
+        if (viewerMode) {
+            return;
+        }
+
+        scheduleReconnect(intent);
+    });
+}
+
+async function openRoom() {
     room = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -315,76 +405,96 @@ export async function initialize(ref, roomCode, guestId, config = {}) {
 
     bindRoomEvents(room);
 
-    try {
-        const connectOptions = { autoSubscribe: true };
-        const customIceServers = buildCustomIceServers(config.iceServers);
-        if (customIceServers.length > 0) {
-            connectOptions.rtcConfig = { iceServers: customIceServers };
-        }
-
-        await room.connect(config.livekitUrl, config.livekitToken, connectOptions);
-    } catch (error) {
-        console.warn("Onda: LiveKit connection failed", error);
-        notifyError(
-            "connection",
-            "Não foi possível conectar ao servidor de mídia. O chat e a lista de pessoas continuam funcionando."
-        );
-        return false;
+    const connectOptions = { autoSubscribe: true };
+    if (connectRtcConfig) {
+        connectOptions.rtcConfig = connectRtcConfig;
     }
 
-    if (!viewerMode) {
-        notifyAudioBlocked(!room.canPlaybackAudio);
-    }
-
-    // Let the room paint before the browser permission prompt appears.
-    if (!viewerMode) {
-        window.setTimeout(() => {
-            if (initialized && room) {
-                void acquireMicrophone(true);
-            }
-        }, 220);
-    }
-
-    return true;
+    await room.connect(connectUrl, connectToken, connectOptions);
+    return room;
 }
 
-function bindRoomEvents(activeRoom) {
-    activeRoom.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
-    activeRoom.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
-    activeRoom.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
-    activeRoom.on(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakersChanged);
-    ensurePipObserver();
-    activeRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
-        if (!initialized || !room) {
-            return;
+function disposeLocalTracks() {
+    stopLocalTrack(local.micTrack);
+    disposeMicInput();
+    local.micTrack = null;
+
+    stopLocalTrack(local.cameraTrack);
+    local.cameraTrack = null;
+
+    stopLocalTrack(local.screenVideoTrack);
+    local.screenVideoTrack = null;
+
+    stopLocalTrack(local.screenAudioTrack);
+    local.screenAudioTrack = null;
+
+    local.presentationTrack = null;
+    local.presentationKind = null;
+    local.hasMic = false;
+    stopSpeakingMonitor(false);
+}
+
+function scheduleReconnect(intent) {
+    if (reconnectTimer || !connectUrl || !connectToken) {
+        return;
+    }
+
+    reconnectIntent = intent;
+    reconnectAttempts = 0;
+    notify("OnMediaReconnecting");
+    void attemptReconnect();
+}
+
+async function attemptReconnect() {
+    reconnectTimer = null;
+    if (!initialized || !connectUrl || !connectToken) {
+        return;
+    }
+
+    reconnectAttempts += 1;
+    try {
+        await openRoom();
+        reconnectInProgress = false;
+        reconnectAttempts = 0;
+
+        const intent = reconnectIntent || {};
+        reconnectIntent = null;
+
+        if (intent.mic) {
+            await acquireMicrophone(true);
+        }
+        if (intent.camera) {
+            await toggleCamera();
         }
 
-        notifyAudioBlocked(!room.canPlaybackAudio);
-    });
-    activeRoom.on(RoomEvent.Reconnecting, () => {
-        reconnectInProgress = true;
-    });
-    activeRoom.on(RoomEvent.Reconnected, () => {
-        reconnectInProgress = false;
-    });
-    activeRoom.on(RoomEvent.Disconnected, (reason) => {
-        reconnectInProgress = false;
-        if (!initialized || intentionalViewerReconnect) {
-            return;
-        }
-
-        resetLocalMediaState();
-        notifyError(
-            "connection",
-            reason === "duplicate_identity"
-                ? "Esta sessão foi aberta em outra janela. A chamada foi desconectada."
-                : "A conexão com o servidor de mídia foi encerrada. O chat continua disponível."
+        notifyMediaState();
+        notify(
+            "OnMediaRecovered",
+            intent.screen
+                ? "Conexão restabelecida. Compartilhe a tela novamente."
+                : "Conexão com o servidor de mídia restabelecida."
         );
-    });
+    } catch (error) {
+        if (!initialized) {
+            return;
+        }
+
+        console.warn("Onda: LiveKit reconnect attempt failed", error);
+        const delay = Math.min(15000, 1000 * Math.pow(1.7, Math.min(reconnectAttempts, 8)));
+        reconnectTimer = window.setTimeout(() => {
+            void attemptReconnect();
+        }, delay);
+    }
 }
 
 export async function disposeRoom() {
     initialized = false;
+    if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+    reconnectIntent = null;
+    connectToken = "";
     stopHeartbeat();
     removePageLifecycle();
     removeGestureUnlock();

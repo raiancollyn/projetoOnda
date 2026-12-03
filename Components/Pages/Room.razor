@@ -4451,6 +4451,37 @@ else
         return Task.CompletedTask;
     }
 
+    /// <summary>O servidor de mídia caiu; o cliente tenta reconectar sozinho.</summary>
+    public Task OnMediaReconnecting()
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        Toasts.Show(
+            "Conexão com o servidor de mídia caiu. Tentando reconectar...",
+            ToastKind.Info,
+            5000);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Reconexão concluída: microfone e câmera ativos voltam sozinhos.</summary>
+    public Task OnMediaRecovered(string? message)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            Toasts.Show(message, ToastKind.Success, 5000);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private async Task ToggleMicrophoneAsync()
     {
         if (_actionPending is not null)

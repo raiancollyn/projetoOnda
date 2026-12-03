@@ -202,7 +202,7 @@ app.Use(async (context, next) =>
         "object-src 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
-        $"script-src 'self' 'nonce-{cspNonce}'",
+        $"script-src 'self' 'nonce-{cspNonce}' 'wasm-unsafe-eval'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
         "media-src 'self' blob:",
