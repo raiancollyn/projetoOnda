@@ -113,6 +113,25 @@ Também é possível escolher codec e prioridade de conteúdo. Observações:
 - 60 fps + 1440p + bitrate alto consomem mais CPU, banda e bateria. Se a qualidade cair, prefira Fluida ou Equilibrada.
 - Em telas com muito texto, 30 fps e prioridade “Texto e nitidez” costumam dar um resultado mais legível do que 60 fps com bitrate baixo.
 
+## Testes
+
+Os testes ficam em `Onda.Tests` (xUnit) e cobrem o `RoomService` e a camada HTTP.
+
+```powershell
+dotnet test Onda.Tests\Onda.Tests.csproj
+```
+
+O que já está coberto:
+
+- criação de sala e entrada com ou sem senha;
+- bloqueio progressivo após 5 senhas erradas e a reentrada automática que não conta como falha;
+- senha lembrada entre restarts, revogada ao sair, ao ser expulso ou banido;
+- sala cheia, limite de mensagens por janela e token de presença;
+- expurgo de presença por inatividade e por ausência de heartbeat do cliente;
+- cabeçalhos de segurança (CSP aplicada), `/health`, consulta de sala e presença anônima (401).
+
+O workflow `.github/workflows/tests.yml` roda a suíte em cada push na `main` e em pull requests.
+
 ## Arquitetura
 
 ```

@@ -16,4 +16,11 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- O projeto de testes fica dentro da pasta do app; não deve ser compilado junto. -->
+    <Compile Remove="Onda.Tests/**" />
+    <Content Remove="Onda.Tests/**" />
+    <None Remove="Onda.Tests/**" />
+  </ItemGroup>
+
 </Project>
