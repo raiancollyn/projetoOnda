@@ -35,6 +35,7 @@ builder.Services.AddScoped<PresenceWatchdog>();
 builder.Services.AddScoped<CircuitHandler, PresenceCircuitHandler>();
 builder.Services.AddScoped<ToastService>();
 builder.Services.AddHostedService<RoomJanitor>();
+builder.Services.AddHostedService<DatabaseBackupService>();
 builder.Services.AddMemoryCache();
 if (builder.Configuration.GetValue("Security:TrustForwardedHeaders", false))
 {
@@ -83,6 +84,7 @@ builder.Services.AddHttpClient("github", client =>
     client.Timeout = TimeSpan.FromSeconds(10);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("OndaWeb/1.0");
 });
+builder.Services.AddSingleton<ReleaseCatalog>();
 
 var app = builder.Build();
 
@@ -350,13 +352,28 @@ app.UseStaticFiles(new StaticFileOptions
     ContentTypeProvider = staticContentTypes
 });
 app.MapPresenceEndpoints(requirePresenceToken);
-app.MapGet("/health", () => Results.Ok(new
+app.MapGet("/health", (ChatStore chatStore) =>
 {
-    status = "ok",
-    mediaProvider = mediaOptions.EffectiveProvider,
-    capacity = mediaOptions.EffectiveMaxParticipants,
-    chatStorage = "sqlite"
-})).AllowAnonymous();
+    // O healthcheck só responde 200 quando o SQLite abre e consulta de verdade.
+    var storageHealthy = chatStore.TryCheckHealth(out var storageError);
+    if (!storageHealthy)
+    {
+        // O detalhe fica no log; a resposta pública não expõe caminho do banco.
+        app.Logger.LogError("Health check failed for SQLite: {Error}", storageError);
+    }
+
+    var payload = new
+    {
+        status = storageHealthy ? "ok" : "degraded",
+        mediaProvider = mediaOptions.EffectiveProvider,
+        capacity = mediaOptions.EffectiveMaxParticipants,
+        chatStorage = storageHealthy ? "sqlite" : "unavailable"
+    };
+
+    return storageHealthy
+        ? Results.Ok(payload)
+        : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 
 app.MapGet("/api/rooms/{code}/exists", (string code, RoomService rooms) =>
 {
@@ -364,150 +381,33 @@ app.MapGet("/api/rooms/{code}/exists", (string code, RoomService rooms) =>
 }).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapGet("/download/android", async (
-    IHttpClientFactory httpClientFactory,
-    IMemoryCache memoryCache,
+    ReleaseCatalog releases,
     CancellationToken cancellationToken) =>
 {
-    const string releasesPage = "https://github.com/raiancollyn/ondaMobile/releases/latest";
-    const string cacheKey = "onda-android-apk-download";
-
-    if (memoryCache.TryGetValue(cacheKey, out string? cachedUrl) &&
-        !string.IsNullOrWhiteSpace(cachedUrl))
-    {
-        return Results.Redirect(cachedUrl);
-    }
-
-    try
-    {
-        var client = httpClientFactory.CreateClient("github");
-        using var response = await client.GetAsync(
-            "https://api.github.com/repos/raiancollyn/ondaMobile/releases/latest",
-            cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            app.Logger.LogWarning(
-                "GitHub release lookup returned {StatusCode} for the Android download.",
-                response.StatusCode);
-            return Results.Redirect(releasesPage);
-        }
-
-        using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync(cancellationToken));
-
-        string? downloadUrl = null;
-        if (document.RootElement.TryGetProperty("assets", out var assets))
-        {
-            foreach (var asset in assets.EnumerateArray())
-            {
-                var name = asset.TryGetProperty("name", out var nameElement)
-                    ? nameElement.GetString()
-                    : null;
-
-                if (string.IsNullOrWhiteSpace(name) ||
-                    !name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                downloadUrl = asset.TryGetProperty("browser_download_url", out var urlElement)
-                    ? urlElement.GetString()
-                    : null;
-
-                if (!string.IsNullOrWhiteSpace(downloadUrl))
-                {
-                    break;
-                }
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(downloadUrl))
-        {
-            return Results.Redirect(releasesPage);
-        }
-
-        memoryCache.Set(cacheKey, downloadUrl, TimeSpan.FromMinutes(10));
-        return Results.Redirect(downloadUrl);
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogWarning(ex, "Could not resolve the latest Android APK.");
-        return Results.Redirect(releasesPage);
-    }
+    var release = await releases.GetAndroidAsync(cancellationToken);
+    return Results.Redirect(release?.DownloadUrl ?? releases.AndroidFallbackUrl);
 }).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapGet("/download/desktop", async (
-    IHttpClientFactory httpClientFactory,
-    IMemoryCache memoryCache,
+    ReleaseCatalog releases,
     CancellationToken cancellationToken) =>
 {
-    const string releasesPage = "https://github.com/raiancollyn/ondaDesktop/releases/latest";
-    const string cacheKey = "onda-desktop-installer-download";
+    var release = await releases.GetDesktopAsync(cancellationToken);
+    return Results.Redirect(release?.DownloadUrl ?? releases.DesktopFallbackUrl);
+}).AllowAnonymous().RequireRateLimiting("api");
 
-    if (memoryCache.TryGetValue(cacheKey, out string? cachedUrl) &&
-        !string.IsNullOrWhiteSpace(cachedUrl))
+// Dados da página /baixar: versão, tamanho e checksum da última publicação.
+app.MapGet("/api/downloads", async (ReleaseCatalog releases, CancellationToken cancellationToken) =>
+{
+    var desktopTask = releases.GetDesktopAsync(cancellationToken);
+    var androidTask = releases.GetAndroidAsync(cancellationToken);
+    await Task.WhenAll(desktopTask, androidTask);
+
+    return Results.Ok(new
     {
-        return Results.Redirect(cachedUrl);
-    }
-
-    try
-    {
-        var client = httpClientFactory.CreateClient("github");
-        using var response = await client.GetAsync(
-            "https://api.github.com/repos/raiancollyn/ondaDesktop/releases/latest",
-            cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            app.Logger.LogWarning(
-                "GitHub release lookup returned {StatusCode} for the desktop download.",
-                response.StatusCode);
-            return Results.Redirect(releasesPage);
-        }
-
-        using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync(cancellationToken));
-
-        string? downloadUrl = null;
-        if (document.RootElement.TryGetProperty("assets", out var assets))
-        {
-            foreach (var asset in assets.EnumerateArray())
-            {
-                var name = asset.TryGetProperty("name", out var nameElement)
-                    ? nameElement.GetString()
-                    : null;
-
-                if (string.IsNullOrWhiteSpace(name) ||
-                    !name.StartsWith("Onda-Setup-", StringComparison.OrdinalIgnoreCase) ||
-                    !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                downloadUrl = asset.TryGetProperty("browser_download_url", out var urlElement)
-                    ? urlElement.GetString()
-                    : null;
-
-                if (!string.IsNullOrWhiteSpace(downloadUrl))
-                {
-                    break;
-                }
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(downloadUrl))
-        {
-            return Results.Redirect(releasesPage);
-        }
-
-        memoryCache.Set(cacheKey, downloadUrl, TimeSpan.FromMinutes(10));
-        return Results.Redirect(downloadUrl);
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogWarning(ex, "Could not resolve the latest desktop installer.");
-        return Results.Redirect(releasesPage);
-    }
+        desktop = await desktopTask,
+        android = await androidTask
+    });
 }).AllowAnonymous().RequireRateLimiting("api");
 
 app.MapRazorComponents<App>()

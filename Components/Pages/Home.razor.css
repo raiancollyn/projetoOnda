@@ -1565,6 +1565,17 @@
     color: rgba(247, 243, 235, 0.68);
 }
 
+.footer-download-link {
+    color: rgba(247, 243, 235, 0.78);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.footer-download-link:hover,
+.footer-download-link:focus-visible {
+    color: var(--lime);
+}
+
 /* ---------- Home dialogs ---------- */
 
 .create-form,

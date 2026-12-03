@@ -1,0 +1,301 @@
+@page "/baixar"
+@using System.Globalization
+@inject ReleaseCatalog Releases
+@inject ToastService Toasts
+@inject IJSRuntime JS
+
+<PageTitle>Baixar o Onda</PageTitle>
+
+<div class="download-page">
+    <header class="download-header">
+        <Brand />
+        <a class="download-back" href="/">
+            <Icon Name="arrow-left" Size="15" /> Voltar ao início
+        </a>
+    </header>
+
+    <main class="download-main">
+        <p class="eyebrow">BAIXAR</p>
+        <h1>Leve o Onda<br />com você.</h1>
+        <p class="download-lead">
+            O mesmo app no Windows e no Android. As salas, o link e a conversa são os
+            mesmos do navegador — só muda a janela em que você entra.
+        </p>
+
+        <div class="download-grid">
+            <article class="download-card" id="windows">
+                <div class="download-card-head">
+                    <span class="download-card-icon download-icon-desktop">
+                        <Icon Name="monitor" Size="23" />
+                    </span>
+                    <div>
+                        <span class="eyebrow">WINDOWS 10/11</span>
+                        <h2>Onda Desktop</h2>
+                    </div>
+                </div>
+
+                <p class="download-card-copy">
+                    Captura de tela com WGC, áudio por aplicativo e um atalho próprio
+                    no Windows. O instalador NSIS não pede administrador.
+                </p>
+
+                <ol class="download-steps">
+                    <li>Baixe o instalador <strong>Onda-Setup-*.exe</strong>.</li>
+                    <li>
+                        Se o Windows avisar sobre <strong>“Editor desconhecido”</strong>,
+                        clique em <strong>Mais informações</strong> e depois em
+                        <strong>Executar assim mesmo</strong>. O instalador ainda não tem
+                        assinatura de código.
+                    </li>
+                    <li>Abra o Onda, cole o link da sala e entre. As atualizações chegam sozinhas.</li>
+                </ol>
+
+                @if (_desktop is not null)
+                {
+                    <dl class="download-facts">
+                        <div>
+                            <dt>Versão</dt>
+                            <dd>@_desktop.Version</dd>
+                        </div>
+                        <div>
+                            <dt>Tamanho</dt>
+                            <dd>@FormatSize(_desktop.Size)</dd>
+                        </div>
+                        @if (_desktop.PublishedAt is not null)
+                        {
+                            <div>
+                                <dt>Publicado</dt>
+                                <dd>@FormatDate(_desktop.PublishedAt)</dd>
+                            </div>
+                        }
+                    </dl>
+
+                    @if (!string.IsNullOrWhiteSpace(ChecksumOf(_desktop)))
+                    {
+                        <details class="download-checksum">
+                            <summary>Ver checksum @ChecksumLabel(_desktop)</summary>
+                            <div class="download-checksum-row">
+                                <code>@ChecksumOf(_desktop)</code>
+                                <button type="button"
+                                        class="button button-ghost button-small"
+                                        @onclick="() => CopyAsync(ChecksumOf(_desktop), ChecksumLabel(_desktop))">
+                                    <Icon Name="copy" Size="14" /> Copiar
+                                </button>
+                            </div>
+                        </details>
+                    }
+                    else
+                    {
+                        <p class="download-muted">
+                            O checksum não foi publicado para esta versão. Veja os
+                            arquivos na <a href="@_desktop.ReleaseUrl" target="_blank" rel="noopener noreferrer">página da release</a>.
+                        </p>
+                    }
+                }
+                else
+                {
+                    <p class="download-muted">
+                        Não foi possível consultar a versão agora. O botão abaixo abre a
+                        página de releases no GitHub.
+                    </p>
+                }
+
+                <div class="download-actions">
+                    <a class="button button-primary" href="/download/desktop">
+                        <Icon Name="download" Size="16" /> Baixar instalador
+                    </a>
+                    <a class="download-link"
+                       href="@(_desktop?.ReleaseUrl ?? Releases.DesktopFallbackUrl)"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Ver todas as versões <Icon Name="external" Size="13" />
+                    </a>
+                </div>
+            </article>
+
+            <article class="download-card" id="android">
+                <div class="download-card-head">
+                    <span class="download-card-icon download-icon-android">
+                        <Icon Name="smartphone" Size="23" />
+                    </span>
+                    <div>
+                        <span class="eyebrow">ANDROID 7+</span>
+                        <h2>Onda Celular</h2>
+                    </div>
+                </div>
+
+                <p class="download-card-copy">
+                    Câmera, áudio em segundo plano e imagem na imagem. A instalação é
+                    direta por APK, sem loja de aplicativos.
+                </p>
+
+                <ol class="download-steps">
+                    <li>Baixe o APK <strong>Onda-Android-*.apk</strong>.</li>
+                    <li>
+                        Ao abrir o arquivo, o Android pode pedir para permitir a
+                        instalação de apps desconhecidos. Autorize apenas para o
+                        navegador ou gerenciador de arquivos que você está usando.
+                    </li>
+                    <li>Instale e abra o Onda. Atualizações seguem o mesmo caminho do APK.</li>
+                </ol>
+
+                @if (_android is not null)
+                {
+                    <dl class="download-facts">
+                        <div>
+                            <dt>Versão</dt>
+                            <dd>@_android.Version</dd>
+                        </div>
+                        <div>
+                            <dt>Tamanho</dt>
+                            <dd>@FormatSize(_android.Size)</dd>
+                        </div>
+                        @if (_android.PublishedAt is not null)
+                        {
+                            <div>
+                                <dt>Publicado</dt>
+                                <dd>@FormatDate(_android.PublishedAt)</dd>
+                            </div>
+                        }
+                    </dl>
+
+                    @if (!string.IsNullOrWhiteSpace(ChecksumOf(_android)))
+                    {
+                        <details class="download-checksum">
+                            <summary>Ver checksum @ChecksumLabel(_android)</summary>
+                            <div class="download-checksum-row">
+                                <code>@ChecksumOf(_android)</code>
+                                <button type="button"
+                                        class="button button-ghost button-small"
+                                        @onclick="() => CopyAsync(ChecksumOf(_android), ChecksumLabel(_android))">
+                                    <Icon Name="copy" Size="14" /> Copiar
+                                </button>
+                            </div>
+                        </details>
+                    }
+                    else
+                    {
+                        <p class="download-muted">
+                            O checksum não foi publicado para esta versão. Veja os
+                            arquivos na <a href="@_android.ReleaseUrl" target="_blank" rel="noopener noreferrer">página da release</a>.
+                        </p>
+                    }
+                }
+                else
+                {
+                    <p class="download-muted">
+                        Não foi possível consultar a versão agora. O botão abaixo abre a
+                        página de releases no GitHub.
+                    </p>
+                }
+
+                <div class="download-actions">
+                    <a class="button button-primary" href="/download/android">
+                        <Icon Name="download" Size="16" /> Baixar aplicativo
+                    </a>
+                    <a class="download-link"
+                       href="@(_android?.ReleaseUrl ?? Releases.AndroidFallbackUrl)"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Ver todas as versões <Icon Name="external" Size="13" />
+                    </a>
+                </div>
+            </article>
+        </div>
+
+        <section class="download-verify">
+            <div>
+                <p class="eyebrow">CONFERIR O ARQUIVO</p>
+                <h2>Confira antes de abrir.</h2>
+                <p>
+                    O checksum é a impressão digital do arquivo. Se o valor calculado
+                    no seu computador for diferente do publicado, o download foi
+                    alterado ou corrompido — não execute.
+                </p>
+            </div>
+
+            <div class="download-verify-commands">
+                <p><strong>Windows (PowerShell)</strong></p>
+                <pre><code>Get-FileHash .\Onda-Setup-*.exe -Algorithm SHA256</code></pre>
+
+                <p><strong>Linux ou macOS</strong></p>
+                <pre><code>sha256sum Onda-Setup-*.exe   # ou: shasum -a 256</code></pre>
+
+                <p class="download-muted">
+                    No Android, o arquivo pode ser conferido em um computador com o
+                    mesmo comando, ou por um gerenciador de arquivos que mostre o
+                    hash SHA-256.
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="download-footer">
+        <span>Onda · conversas que fluem</span>
+        <a href="/">Voltar ao início</a>
+    </footer>
+</div>
+
+@code {
+    private static readonly CultureInfo BrazilianPortuguese = CultureInfo.GetCultureInfo("pt-BR");
+
+    private DownloadRelease? _desktop;
+    private DownloadRelease? _android;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var desktopTask = Releases.GetDesktopAsync(CancellationToken.None);
+            var androidTask = Releases.GetAndroidAsync(CancellationToken.None);
+            await Task.WhenAll(desktopTask, androidTask);
+
+            _desktop = await desktopTask;
+            _android = await androidTask;
+        }
+        catch (Exception)
+        {
+            // A página continua útil com os links diretos e as instruções.
+        }
+    }
+
+    private static string ChecksumOf(DownloadRelease release) =>
+        release.Sha256 ?? release.Sha512 ?? string.Empty;
+
+    private static string ChecksumLabel(DownloadRelease release) =>
+        release.Sha256 is not null ? "SHA-256" : "SHA-512";
+
+    private async Task CopyAsync(string checksum, string label)
+    {
+        if (string.IsNullOrWhiteSpace(checksum))
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("onda.copyText", checksum);
+            Toasts.Show($"Checksum {label} copiado.", ToastKind.Success);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            Toasts.Show("Não foi possível copiar o checksum.", ToastKind.Error);
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes <= 0)
+        {
+            return "—";
+        }
+
+        var megabytes = bytes / 1024d / 1024d;
+        return $"{megabytes.ToString("0.0", BrazilianPortuguese)} MB";
+    }
+
+    private static string FormatDate(DateTimeOffset? date) =>
+        date is null
+            ? "—"
+            : date.Value.ToLocalTime().ToString("d 'de' MMMM 'de' yyyy", BrazilianPortuguese);
+}

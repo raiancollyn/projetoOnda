@@ -1295,6 +1295,21 @@ html[data-theme="light"] .room-loading-wave i {
     background: var(--ink);
 }
 
+html[data-theme="dark"] .download-page {
+    --ink: #f7f3eb;
+    --ink-soft: rgba(247, 243, 235, 0.64);
+    --ink-muted: rgba(247, 243, 235, 0.52);
+    --line: rgba(247, 243, 235, 0.11);
+    --line-strong: rgba(247, 243, 235, 0.23);
+    --paper: #11231e;
+    --cream: #11231e;
+    --cream-deep: #0e1e19;
+    background:
+        radial-gradient(circle at 88% 8%, rgba(205, 242, 124, 0.1), transparent 26rem),
+        radial-gradient(circle at 4% 78%, rgba(110, 212, 184, 0.08), transparent 28rem),
+        var(--forest);
+}
+
 html[data-theme="dark"] .error-page,
 html[data-theme="dark"] .notfound-page {
     --ink: #f7f3eb;
@@ -1398,7 +1413,7 @@ html[data-theme="light"] .admin-inline-form select option {
     background-color: #fffdf8;
     color: #14231f;
 }
-/* Fundo claro pede texto escuro no bot„o de perigo do tema escuro. */
+/* Fundo claro pede texto escuro no bot√£o de perigo do tema escuro. */
 html[data-theme="dark"] .button-danger {
     color: #14231f;
 }

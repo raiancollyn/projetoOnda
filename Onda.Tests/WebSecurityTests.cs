@@ -47,6 +47,7 @@ public sealed class WebSecurityTests(OndaWebFactory factory) : IClassFixture<Ond
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("\"status\":\"ok\"", body);
+        Assert.Contains("\"chatStorage\":\"sqlite\"", body);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Onda.Models;
 
@@ -60,6 +61,109 @@ public sealed class ChatStore
     }
 
     public string DatabasePath => _databasePath;
+
+    /// <summary>
+    /// Confirma que o banco continua acessível e com o esquema esperado.
+    /// Usado pelo endpoint <c>/health</c> para o healthcheck do contêiner.
+    /// </summary>
+    public bool TryCheckHealth(out string? error)
+    {
+        try
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM rooms;";
+            command.ExecuteScalar();
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidOperationException or IOException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Gera uma cópia consistente do banco com <c>VACUUM INTO</c>, sem parar o
+    /// app, e remove as cópias mais antigas que o limite de retenção.
+    /// </summary>
+    /// <returns>Caminho do arquivo de backup criado.</returns>
+    public string CreateBackup(string directory, int retention)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            throw new ArgumentException("Informe um diretório para o backup.", nameof(directory));
+        }
+
+        Directory.CreateDirectory(directory);
+
+        var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var target = Path.Combine(directory, $"onda-{stamp}.db");
+        var temporary = target + ".tmp";
+
+        if (File.Exists(temporary))
+        {
+            File.Delete(temporary);
+        }
+
+        try
+        {
+            using (var connection = OpenConnection())
+            using (var command = connection.CreateCommand())
+            {
+                // VACUUM INTO grava um banco íntegro, sem depender do WAL.
+                command.CommandText = "VACUUM INTO $target;";
+                command.Parameters.AddWithValue("$target", temporary);
+                command.ExecuteNonQuery();
+            }
+
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // A cópia temporária será sobrescrita no próximo backup.
+                }
+            }
+        }
+
+        PruneBackups(directory, retention);
+        return target;
+    }
+
+    private static void PruneBackups(string directory, int retention)
+    {
+        if (retention <= 0)
+        {
+            return;
+        }
+
+        var backups = Directory
+            .EnumerateFiles(directory, "onda-*.db")
+            .OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal)
+            .Skip(retention)
+            .ToArray();
+
+        foreach (var backup in backups)
+        {
+            try
+            {
+                File.Delete(backup);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Se o arquivo estiver em uso, a próxima execução tenta de novo.
+            }
+        }
+    }
 
     public void InsertRoom(
         string id,

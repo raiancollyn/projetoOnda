@@ -83,6 +83,14 @@ O app grava o banco em `/data/onda.db`, no volume `onda_data`. O volume é local
 curl http://localhost:8080/health
 ```
 
+O `/health` abre o SQLite e faz uma consulta real. Se o banco estiver
+inacessível, responde **503** e o healthcheck do Docker marca o contêiner como
+`unhealthy`:
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' onda-onda-1
+```
+
 Depois abra o app, crie uma sala e entre com uma segunda janela/aba.
 
 ## Sem Docker / desenvolvimento local
@@ -149,6 +157,24 @@ Storage__DatabasePath=/home/container/data/onda.db  # egg do Pterodactyl
 
 No Docker, `/data` é um volume nomeado (`onda_data`). O processo inicia com o banco vazio: um restart perde as sessões de navegador e, portanto, as salas antigas são consideradas órfãs. O arquivo não guarda histórico de salas encerradas.
 
+### Backup automático
+
+A cada 24 horas o app grava uma cópia consistente do SQLite com `VACUUM INTO`
+em `backups/` ao lado do banco (no Docker, `/data/backups`) e mantém as **7**
+mais recentes. O backup não bloqueia as salas e o primeiro é feito dois minutos
+após o start.
+
+```text
+Storage__BackupIntervalHours=24   # 0 desliga o backup
+Storage__BackupRetention=7        # quantas cópias manter
+Storage__BackupDirectory=         # vazio = <pasta do banco>/backups
+```
+
+Para restaurar, pare o app, copie a cópia desejada sobre `/data/onda.db` (remova
+os arquivos `onda.db-wal` e `onda.db-shm` antigos) e suba de novo. Os backups
+ficam no mesmo volume `onda_data`; para protegê-los contra a perda da VPS,
+copie-os periodicamente para outro lugar.
+
 ## Configuração por ambiente
 
 As variáveis são lidas pelo `Microsoft.Extensions.Configuration` via `.NET`:
@@ -165,6 +191,8 @@ Media__IceServers__0__Username=...
 Media__IceServers__0__Credential=...
 Media__IceServers__1__Urls__0=stun:stun.l.google.com:19302
 Storage__DatabasePath=/data/onda.db
+Storage__BackupIntervalHours=24
+Storage__BackupRetention=7
 App__PublicUrl=https://onda.seudominio.com
 HttpsRedirection__Enabled=false
 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true

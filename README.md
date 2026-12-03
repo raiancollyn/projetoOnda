@@ -26,6 +26,8 @@ O usuário recebe um nome aleatório ao entrar (por exemplo, `Convidado 482`), p
 </p>
 
 > **App desktop para Windows:** [Onda Desktop](https://github.com/raiancollyn/ondaDesktop) — instalador NSIS, captura WGC, áudio por aplicativo e auto-update. As releases ainda não são assinadas.
+>
+> **Baixar os aplicativos:** a página [`/baixar`](https://onda.dpbr.net/baixar) mostra a versão atual, o tamanho, o checksum e as instruções de instalação para Windows e Android.
 
 ## Rodando localmente
 

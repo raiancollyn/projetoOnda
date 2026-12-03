@@ -14,6 +14,8 @@ services:
       HttpsRedirection__Enabled: "false"
       App__PublicUrl: ${APP_PUBLIC_URL:-http://localhost:8080}
       Storage__DatabasePath: /data/onda.db
+      Storage__BackupIntervalHours: ${BACKUP_INTERVAL_HOURS:-24}
+      Storage__BackupRetention: ${BACKUP_RETENTION:-7}
       Media__Provider: LiveKit
       Media__MaxParticipants: ${MAX_PARTICIPANTS:-25}
       Media__LiveKit__Url: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
