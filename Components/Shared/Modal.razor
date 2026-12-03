@@ -1,3 +1,6 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
 @if (IsOpen)
 {
     <div class="modal-backdrop" tabindex="-1"
@@ -6,6 +9,8 @@
          @onclick="HandleBackdropClick"
          @onkeydown="HandleKeyDown">
         <div class="modal-card @(Wide ? "modal-wide" : null)"
+             @ref="_cardRef"
+             tabindex="-1"
              role="dialog"
              aria-modal="true"
              aria-labelledby="@_titleId"
@@ -34,7 +39,9 @@
 
 @code {
     private readonly string _titleId = $"modal-title-{Guid.NewGuid():N}";
+    private ElementReference _cardRef;
     private bool _pointerDownOnBackdrop;
+    private bool _focusTrapped;
 
     [Parameter]
     public bool IsOpen { get; set; }
@@ -58,6 +65,48 @@
     public RenderFragment? ChildContent { get; set; }
 
     private Task CloseAsync() => OnClose.InvokeAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_focusTrapped)
+        {
+            _focusTrapped = true;
+            try
+            {
+                await JS.InvokeVoidAsync("onda.trapFocus", _cardRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+            {
+                // Sem trap de foco o diálogo continua utilizável.
+            }
+        }
+        else if (!IsOpen && _focusTrapped)
+        {
+            await ReleaseFocusAsync();
+        }
+    }
+
+    private async Task ReleaseFocusAsync()
+    {
+        _focusTrapped = false;
+        try
+        {
+            await JS.InvokeVoidAsync("onda.releaseFocus");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException
+            or InvalidOperationException or ObjectDisposedException)
+        {
+            // O circuito pode já estar encerrando.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_focusTrapped)
+        {
+            await ReleaseFocusAsync();
+        }
+    }
 
     private void HandleBackdropPointerDown() => _pointerDownOnBackdrop = true;
 

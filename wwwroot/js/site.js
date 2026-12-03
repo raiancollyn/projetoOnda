@@ -2022,8 +2022,67 @@
      * aberta em outra aba deste navegador. As duas abas compartilham o cookie de
      * identidade, entao microfone, camera e presenca ficam no mesmo participante.
      */
-    function registerRoomTab(roomId) {
-        stopRoomTab();
+    let focusTrapHandler = null;
+    let focusTrapPrevious = null;
+
+    function focusableElements(container) {
+        const selector = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
+        return Array.from(container.querySelectorAll(selector)).filter((element) =>
+            element.offsetWidth > 0 || element.offsetHeight > 0 || element === document.activeElement);
+    }
+
+    // Mantém o foco do teclado dentro do diálogo e devolve ao elemento anterior.
+    function trapFocus(container) {
+        if (!container) {
+            return;
+        }
+
+        releaseFocus();
+        focusTrapPrevious = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+        const items = focusableElements(container);
+        (items[0] || container).focus({ preventScroll: true });
+
+        focusTrapHandler = (event) => {
+            if (event.key !== "Tab") {
+                return;
+            }
+
+            const current = focusableElements(container);
+            if (current.length === 0) {
+                event.preventDefault();
+                return;
+            }
+
+            const first = current[0];
+            const last = current[current.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === container)) {
+                event.preventDefault();
+                last.focus({ preventScroll: true });
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus({ preventScroll: true });
+            }
+        };
+
+        document.addEventListener("keydown", focusTrapHandler, true);
+    }
+
+    function releaseFocus() {
+        if (!focusTrapHandler) {
+            return;
+        }
+
+        document.removeEventListener("keydown", focusTrapHandler, true);
+        focusTrapHandler = null;
+
+        if (focusTrapPrevious && document.contains(focusTrapPrevious)) {
+            focusTrapPrevious.focus({ preventScroll: true });
+        }
+        focusTrapPrevious = null;
+    }
+
+    function registerRoomTab(roomId) {        stopRoomTab();
         if (!roomId) {
             return false;
         }
@@ -3581,6 +3640,8 @@
         stopPresenceHeartbeat,
         registerRoomTab,
         stopRoomTab,
+        trapFocus,
+        releaseFocus,
         registerVisibilityListener,
         getNotificationSettings,
         saveNotificationSettings,
