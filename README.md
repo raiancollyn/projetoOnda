@@ -128,6 +128,9 @@ O que já está coberto:
 - senha lembrada entre restarts, revogada ao sair, ao ser expulso ou banido;
 - sala cheia, limite de mensagens por janela e token de presença;
 - expurgo de presença por inatividade e por ausência de heartbeat do cliente;
+- transferência de sessão para o desktop (token de uso único, expiração e bypass da senha);
+- banimento por dispositivo, com expiração, revogação da senha e remoção;
+- chat e nome sobrevivendo a um restart;
 - cabeçalhos de segurança (CSP aplicada), `/health`, consulta de sala e presença anônima (401).
 
 O workflow `.github/workflows/tests.yml` roda a suíte em cada push na `main` e em pull requests.
