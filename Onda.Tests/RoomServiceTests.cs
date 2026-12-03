@@ -246,4 +246,25 @@ public sealed class RoomServiceTests
 
         Assert.Equal(1, ctx.Rooms.GetRoomInfo(created.RoomCode, guest)!.ParticipantCount);
     }
+
+    [Fact]
+    public void RoomAccess_ExpiresAfterItsLifetime()
+    {
+        using var ctx = new OndaTestContext();
+        var owner = NewGuest();
+        var guest = NewGuest();
+        var created = ctx.Rooms.CreateRoom("Privada", Password, owner, "Dono");
+        ctx.Rooms.JoinRoom(created.RoomCode, owner, 0, "Dono", null);
+        Assert.Equal(JoinRoomStatus.Success,
+            ctx.Rooms.JoinRoom(created.RoomCode, guest, 0, "Visitante", Password).Status);
+
+        ctx.Rooms.LeaveRoom(created.RoomCode, guest);
+
+        ctx.Clock.Advance(Onda.Services.RoomService.RoomAccessLifetime + TimeSpan.FromDays(1));
+        ctx.Rooms.TouchFromClient(created.RoomCode, owner);
+        ctx.Rooms.PurgeStale();
+
+        var rejoin = ctx.Rooms.JoinRoom(created.RoomCode, guest, 0, "Visitante", null);
+        Assert.Equal(JoinRoomStatus.WrongPassword, rejoin.Status);
+    }
 }

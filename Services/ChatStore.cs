@@ -523,6 +523,16 @@ public sealed class ChatStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Remove autorizações concedidas antes do instante informado.</summary>
+    public int DeleteRoomAccessOlderThan(DateTimeOffset cutoff)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM room_access WHERE granted_at_ms < $cutoff;";
+        command.Parameters.AddWithValue("$cutoff", cutoff.ToUnixTimeMilliseconds());
+        return command.ExecuteNonQuery();
+    }
+
     public void AppendMessage(
         string roomId,
         string? senderId,

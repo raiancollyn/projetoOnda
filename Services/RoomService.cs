@@ -34,6 +34,14 @@ public sealed class RoomService
     /// </summary>
     public static readonly TimeSpan ClientPresenceTimeout = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Senha lembrada por este tempo. Depois disso o convidado precisa digitar
+    /// de novo, o que também mantém a tabela de autorizações pequena.
+    /// </summary>
+    public static readonly TimeSpan RoomAccessLifetime = TimeSpan.FromDays(30);
+
+    private static readonly TimeSpan RoomAccessPruneInterval = TimeSpan.FromHours(6);
+
     // The native service owns audio/video independently of the suspended WebView.
     // Keep a long lease so delayed HTTP heartbeats do not remove a live call.
     public static readonly TimeSpan NativeMediaLease = TimeSpan.FromMinutes(30);
@@ -61,6 +69,7 @@ public sealed class RoomService
 
     private readonly object _sync = new();
     private readonly SemaphoreSlim _passwordSlots = new(4, 4);
+    private DateTimeOffset _lastRoomAccessPrune;
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HandoffState> _handoffs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PasswordAttemptState> _passwordAttempts =
@@ -1232,6 +1241,8 @@ public sealed class RoomService
 
         lock (_sync)
         {
+            PruneRoomAccessLocked(now);
+
             foreach (var room in _rooms.Values.ToArray())
             {
                 var expiredPunishments = room.Participants.Values
@@ -2336,6 +2347,32 @@ public sealed class RoomService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not revoke the room access for {RoomCode}.", roomId);
+        }
+    }
+
+    /// <summary>
+    /// Remove autorizações de senha antigas, para a tabela não crescer sem
+    /// limite em salas que ficam ativas por muito tempo.
+    /// </summary>
+    private void PruneRoomAccessLocked(DateTimeOffset now)
+    {
+        if (now - _lastRoomAccessPrune < RoomAccessPruneInterval)
+        {
+            return;
+        }
+
+        _lastRoomAccessPrune = now;
+        try
+        {
+            var removed = _chatStore.DeleteRoomAccessOlderThan(now - RoomAccessLifetime);
+            if (removed > 0)
+            {
+                _logger.LogInformation("Removed {Count} expired room access grants.", removed);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not prune the expired room access grants.");
         }
     }
 
