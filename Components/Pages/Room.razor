@@ -2244,7 +2244,6 @@ else
     private bool _disposed;
     private bool _wakeLockRequested;
     private bool _sessionExpired;
-    private bool _handoffBypass;
     private bool _handoffUrlCleared;
     private string _companionAppUrl = string.Empty;
 
@@ -2627,7 +2626,7 @@ else
             if (handoff.Success)
             {
                 Guest.RestoreHandoffIdentity(handoff.Name ?? Guest.Name, handoff.AvatarTone);
-                _handoffBypass = true;
+                // O servidor libera a senha para este convidado (HandoffBypassGuestIds).
                 Toasts.Show("Sessão transferida para o Onda Desktop.", ToastKind.Success);
             }
             else

@@ -60,6 +60,7 @@ public sealed class RoomService
     private static readonly TimeSpan PasswordLockoutMax = TimeSpan.FromMinutes(15);
 
     private readonly object _sync = new();
+    private readonly SemaphoreSlim _passwordSlots = new(4, 4);
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HandoffState> _handoffs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PasswordAttemptState> _passwordAttempts =
@@ -556,6 +557,10 @@ public sealed class RoomService
         var chatChanged = false;
         var now = _time.GetUtcNow();
 
+        // O PBKDF2 (120k iterações) roda fora do lock global; só a leitura dos
+        // dados da senha acontece sob lock.
+        var passwordSnapshot = SnapshotPassword(code, guestId, password);
+
         lock (_sync)
         {
             var room = EnsureRoomLocked(code);
@@ -633,7 +638,7 @@ public sealed class RoomService
                     status = JoinRoomStatus.WrongPassword;
                     error = $"Muitas tentativas. Tente novamente em {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} segundos.";
                 }
-                else if (!string.IsNullOrWhiteSpace(password) && VerifyPassword(password, room))
+                else if (!string.IsNullOrWhiteSpace(password) && CheckPassword(room, password, passwordSnapshot))
                 {
                     ResetPasswordFailuresLocked(code);
                     StoreRoomAccess(room, guestId, now);
@@ -2341,16 +2346,85 @@ public sealed class RoomService
             return true;
         }
 
-        var computed = HashPassword(password.Trim(), room.PasswordSalt);
-        var expected = room.PasswordHash;
-        if (computed.Length != expected.Length)
+        return VerifyPassword(password, room.PasswordSalt, room.PasswordHash);
+    }
+
+    private static bool VerifyPassword(string password, string salt, string hash)
+    {
+        var computed = HashPassword(password.Trim(), salt);
+        if (computed.Length != hash.Length)
         {
             return false;
         }
 
         return CryptographicOperations.FixedTimeEquals(
             System.Text.Encoding.ASCII.GetBytes(computed),
-            System.Text.Encoding.ASCII.GetBytes(expected));
+            System.Text.Encoding.ASCII.GetBytes(hash));
+    }
+
+    /// <summary>
+    /// Lê a senha da sala sob lock e roda o PBKDF2 fora dele. Devolve null
+    /// quando não há senha para conferir (sala aberta, dono ou senha vazia).
+    /// </summary>
+    private PasswordSnapshot? SnapshotPassword(string code, string guestId, string? password)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return null;
+        }
+
+        string? salt = null;
+        string? hash = null;
+        lock (_sync)
+        {
+            var room = EnsureRoomLocked(code);
+            if (room is not null &&
+                room.HasPassword &&
+                !string.Equals(room.OwnerId, guestId, StringComparison.Ordinal) &&
+                room.PasswordSalt is not null &&
+                room.PasswordHash is not null)
+            {
+                salt = room.PasswordSalt;
+                hash = room.PasswordHash;
+            }
+        }
+
+        if (salt is null || hash is null)
+        {
+            return null;
+        }
+
+        return new PasswordSnapshot(salt, hash, VerifyPasswordOffLock(password, salt, hash));
+    }
+
+    private bool CheckPassword(RoomState room, string password, PasswordSnapshot? snapshot)
+    {
+        if (snapshot is not null &&
+            room.PasswordSalt is not null &&
+            room.PasswordHash is not null &&
+            string.Equals(snapshot.Salt, room.PasswordSalt, StringComparison.Ordinal) &&
+            string.Equals(snapshot.Hash, room.PasswordHash, StringComparison.Ordinal))
+        {
+            return snapshot.Verified;
+        }
+
+        // Sem snapshot, ou a senha mudou entre as duas fases: confere aqui.
+        return VerifyPassword(password, room);
+    }
+
+    private bool VerifyPasswordOffLock(string password, string salt, string hash)
+    {
+        // No máximo 4 hashes simultâneos: paralelismo sem virar amplificador
+        // de CPU (o lock global antes serializava o serviço inteiro).
+        _passwordSlots.Wait();
+        try
+        {
+            return VerifyPassword(password, salt, hash);
+        }
+        finally
+        {
+            _passwordSlots.Release();
+        }
     }
 
     private bool IsPasswordLockedLocked(string code, DateTimeOffset now, out TimeSpan retryAfter)
@@ -2404,8 +2478,9 @@ public sealed class RoomService
 
     private void ResetPasswordFailuresLocked(string code) => _passwordAttempts.Remove(code);
 
-    private sealed class PasswordAttemptState
-    {
+    private sealed record PasswordSnapshot(string Salt, string Hash, bool Verified);
+
+    private sealed class PasswordAttemptState    {
         public int Failures { get; set; }
         public DateTimeOffset LastFailureAt { get; set; }
         public DateTimeOffset? LockedUntil { get; set; }
