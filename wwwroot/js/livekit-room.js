@@ -342,9 +342,11 @@ function bindRoomEvents(activeRoom) {    activeRoom.on(RoomEvent.TrackSubscribed
     });
     activeRoom.on(RoomEvent.Reconnecting, () => {
         reconnectInProgress = true;
+        notify("OnMediaReconnecting");
     });
     activeRoom.on(RoomEvent.Reconnected, () => {
         reconnectInProgress = false;
+        notify("OnMediaRecovered", null);
     });
     activeRoom.on(RoomEvent.Disconnected, (reason) => {
         reconnectInProgress = false;
