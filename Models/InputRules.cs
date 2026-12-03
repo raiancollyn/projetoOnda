@@ -6,7 +6,7 @@ public static partial class InputRules
 {
     public const int MaxDisplayNameLength = 32;
     public const int MaxRoomNameLength = 48;
-    public const int MinPasswordLength = 4;
+    public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 64;
     public const int MaxChatLength = 1000;
 

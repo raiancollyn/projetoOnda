@@ -493,14 +493,15 @@
                     <input type="@(_showPassword ? "text" : "password")"
                            class="text-input"
                            @bind="_roomPassword"
+                           minlength="8"
                            maxlength="64"
-                           placeholder="Mínimo de 4 caracteres"
+                           placeholder="Mínimo de 8 caracteres"
                            autocomplete="new-password" />
                     <button type="button" aria-label="@(_showPassword ? "Ocultar senha" : "Mostrar senha")" @onclick="() => _showPassword = !_showPassword">
                         <Icon Name="@(_showPassword ? "eye-off" : "eye")" Size="17" />
                     </button>
                 </span>
-                <span class="field-hint">Compartilhe a senha só com quem você quer por perto.</span>
+                <span class="field-hint">Use pelo menos 8 caracteres e compartilhe só com quem você quer por perto.</span>
             </label>
         }
 
@@ -572,7 +573,18 @@
 </Modal>
 
 @code {
-    private static readonly string[] Suggestions = ["Café & ideias", "Papo de sexta", "Só um minuto"];
+    private static readonly string[] Suggestions =
+    [
+        "Café & ideias",
+        "Papo de sexta",
+        "Só um minuto",
+        "Roda de conversa",
+        "Sem pauta",
+        "Hora do intervalo",
+        "Ponto de encontro",
+        "Sala de estar",
+        "Bate-papo rápido"
+    ];
 
     private IReadOnlyList<RoomSummaryView> _rooms = [];
     private IReadOnlyList<RoomSummaryView> FilteredRooms
