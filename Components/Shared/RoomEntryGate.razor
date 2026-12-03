@@ -1,0 +1,199 @@
+@using Onda.Models
+
+<div class="gate-page">
+    <div class="gate-aura gate-aura-one" aria-hidden="true"></div>
+    <div class="gate-aura gate-aura-two" aria-hidden="true"></div>
+    <div class="gate-lines" aria-hidden="true"></div>
+
+    <header class="gate-header">
+        <Brand Light="true" />
+        <div class="gate-header-actions">
+            <ThemeToggle />
+            <a class="gate-back" href="/"><Icon Name="arrow-left" Size="15" /> <span>Voltar ao início</span></a>
+        </div>
+    </header>
+
+    <main class="gate-main">
+        <section class="gate-intro">
+            <p class="eyebrow gate-eyebrow"><span class="live-dot"></span> Uma conversa está esperando</p>
+            <h1>@RoomInfo.Name</h1>
+            <p class="gate-description">
+                @if (RoomInfo.HasPassword)
+                {
+                    <text>Uma porta, algumas vozes e um espaço só de vocês. Digite a senha para atravessar.</text>
+                }
+                else
+                {
+                    <text>O link te trouxe até aqui. Entre, dê um oi e fique à vontade.</text>
+                }
+            </p>
+
+            <div class="gate-room-meta">
+                <span class="gate-meta-item">
+                    <span class="gate-meta-icon"><Icon Name="users" Size="16" /></span>
+                    <span><strong>@RoomInfo.ParticipantCount de @RoomInfo.MaxParticipants</strong><small>pessoas na sala</small></span>
+                </span>
+                <span class="gate-meta-item">
+                    <span class="gate-meta-icon"><Icon Name="@(RoomInfo.HasPassword ? "lock" : "globe")" Size="16" /></span>
+                    <span><strong>@(RoomInfo.HasPassword ? "Sala protegida" : "Sala aberta")</strong><small>@(RoomInfo.HasPassword ? "senha necessária" : "acesso pelo link")</small></span>
+                </span>
+            </div>
+
+            <div class="gate-wave" aria-hidden="true">
+                <span class="gate-wave-ring"></span>
+                <span class="gate-wave-ring gate-wave-ring-two"></span>
+                <span class="gate-wave-core"><Icon Name="mic" Size="25" /></span>
+            </div>
+        </section>
+
+        <section class="gate-card">
+            @if (RoomInfo.IsFull)
+            {
+                <span class="gate-card-icon gate-card-icon-warn"><Icon Name="users" Size="25" /></span>
+                <p class="eyebrow">SALA COMPLETA</p>
+                <h2>@RoomInfo.MaxParticipants vozes já estão aqui.</h2>
+                <p class="gate-card-copy">Esta sala está no limite de pessoas. Assim que alguém sair, um lugar abre — tente atualizar em instantes.</p>
+                <button type="button" class="button button-accent gate-submit" @onclick="RefreshAsync">
+                    <Icon Name="wave" Size="17" /> Atualizar sala
+                </button>
+            }
+            else if (RoomInfo.RequiresPassword)
+            {
+                <span class="gate-card-icon"><Icon Name="lock" Size="25" /></span>
+                <p class="eyebrow">ENTRADA PROTEGIDA</p>
+                <h2>Qual é a senha?</h2>
+                <p class="gate-card-copy">Quem criou esta sala pediu uma senha. Digite-a para entrar na conversa.</p>
+
+                <form class="gate-form" @onsubmit="JoinAsync" @onsubmit:preventDefault="true">
+                    <label class="field gate-field">
+                        <span class="field-label">Senha da sala</span>
+                        <span class="password-input">
+                            <input type="@(ShowPassword ? "text" : "password")"
+                                   class="text-input gate-password"
+                                   value="@Password"
+                                   @oninput="HandlePasswordInputAsync"
+                                   placeholder="Digite a senha"
+                                   autocomplete="current-password"
+                                   autofocus />
+                            <button type="button"
+                                    aria-label="@(ShowPassword ? "Ocultar senha" : "Mostrar senha")"
+                                    @onclick="TogglePasswordAsync">
+                                <Icon Name="@(ShowPassword ? "eye-off" : "eye")" Size="17" />
+                            </button>
+                        </span>
+                    </label>
+
+                    @if (!string.IsNullOrWhiteSpace(Error))
+                    {
+                        <p class="gate-error" role="alert"><Icon Name="alert" Size="15" /> @Error</p>
+                    }
+
+                    <button type="submit" class="button button-accent gate-submit" disabled="@Joining">
+                        @if (Joining)
+                        {
+                            <span class="button-spinner button-spinner-dark" aria-hidden="true"></span>
+                            <span>Entrando...</span>
+                        }
+                        else
+                        {
+                            <span>Entrar na sala</span>
+                            <Icon Name="arrow-right" Size="17" />
+                        }
+                    </button>
+                </form>
+            }
+            else
+            {
+                <span class="gate-card-icon"><Icon Name="wave" Size="25" /></span>
+                <p class="eyebrow">TUDO PRONTO</p>
+                <h2>A sala está aberta.</h2>
+                <p class="gate-card-copy">Entre e junte-se à conversa. Seu microfone será ativado com a sua permissão.</p>
+                @if (!string.IsNullOrWhiteSpace(Error))
+                {
+                    <p class="gate-error" role="alert"><Icon Name="alert" Size="15" /> @Error</p>
+                }
+                <button type="button" class="button button-accent gate-submit" @onclick="JoinWithoutPasswordAsync" disabled="@Joining">
+                    @if (Joining)
+                    {
+                        <span class="button-spinner button-spinner-dark" aria-hidden="true"></span>
+                        <span>Entrando...</span>
+                    }
+                    else
+                    {
+                        <span>Entrar na sala</span>
+                        <Icon Name="arrow-right" Size="17" />
+                    }
+                </button>
+            }
+
+            <div class="gate-identity">
+                <span>Entrando como</span>
+                <button type="button" @onclick="OpenNameAsync" title="Alterar seu nome">
+                    <Avatar Name="@GuestName" Tone="@GuestAvatarTone" Size="27" />
+                    <strong>@GuestName</strong>
+                    <Icon Name="pencil" Size="13" />
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="gate-footer">
+        <span><Icon Name="shield" Size="14" /> Sua voz e sua câmera só são compartilhadas dentro da sala.</span>
+        <span>Onda · conversas que fluem</span>
+    </footer>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public RoomInfoView RoomInfo { get; set; } = default!;
+
+    [Parameter]
+    public string GuestName { get; set; } = string.Empty;
+
+    [Parameter]
+    public int GuestAvatarTone { get; set; }
+
+    [Parameter]
+    public string Password { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> PasswordChanged { get; set; }
+
+    [Parameter]
+    public bool ShowPassword { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> ShowPasswordChanged { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public bool Joining { get; set; }
+
+    [Parameter]
+    public EventCallback OnRefresh { get; set; }
+
+    [Parameter]
+    public EventCallback OnJoin { get; set; }
+
+    [Parameter]
+    public EventCallback OnJoinWithoutPassword { get; set; }
+
+    [Parameter]
+    public EventCallback OnOpenName { get; set; }
+
+    private Task HandlePasswordInputAsync(ChangeEventArgs args) =>
+        PasswordChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task TogglePasswordAsync() =>
+        ShowPasswordChanged.InvokeAsync(!ShowPassword);
+
+    private Task JoinAsync() => OnJoin.InvokeAsync();
+
+    private Task RefreshAsync() => OnRefresh.InvokeAsync();
+
+    private Task JoinWithoutPasswordAsync() => OnJoinWithoutPassword.InvokeAsync();
+
+    private Task OpenNameAsync() => OnOpenName.InvokeAsync();
+}

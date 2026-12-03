@@ -45,145 +45,17 @@ else if (_notFound || _roomInfo is null)
 }
 else if (!_joined)
 {
-    <div class="gate-page">
-        <div class="gate-aura gate-aura-one" aria-hidden="true"></div>
-        <div class="gate-aura gate-aura-two" aria-hidden="true"></div>
-        <div class="gate-lines" aria-hidden="true"></div>
-
-        <header class="gate-header">
-            <Brand Light="true" />
-            <div class="gate-header-actions">
-                <ThemeToggle />
-                <a class="gate-back" href="/"><Icon Name="arrow-left" Size="15" /> <span>Voltar ao início</span></a>
-            </div>
-        </header>
-
-        <main class="gate-main">
-            <section class="gate-intro">
-                <p class="eyebrow gate-eyebrow"><span class="live-dot"></span> Uma conversa está esperando</p>
-                <h1>@_roomInfo.Name</h1>
-                <p class="gate-description">
-                    @if (_roomInfo.HasPassword)
-                    {
-                        <text>Uma porta, algumas vozes e um espaço só de vocês. Digite a senha para atravessar.</text>
-                    }
-                    else
-                    {
-                        <text>O link te trouxe até aqui. Entre, dê um oi e fique à vontade.</text>
-                    }
-                </p>
-
-                <div class="gate-room-meta">
-                    <span class="gate-meta-item">
-                        <span class="gate-meta-icon"><Icon Name="users" Size="16" /></span>
-                        <span><strong>@_roomInfo.ParticipantCount de @_roomInfo.MaxParticipants</strong><small>pessoas na sala</small></span>
-                    </span>
-                    <span class="gate-meta-item">
-                        <span class="gate-meta-icon"><Icon Name="@(_roomInfo.HasPassword ? "lock" : "globe")" Size="16" /></span>
-                        <span><strong>@(_roomInfo.HasPassword ? "Sala protegida" : "Sala aberta")</strong><small>@(_roomInfo.HasPassword ? "senha necessária" : "acesso pelo link")</small></span>
-                    </span>
-                </div>
-
-                <div class="gate-wave" aria-hidden="true">
-                    <span class="gate-wave-ring"></span>
-                    <span class="gate-wave-ring gate-wave-ring-two"></span>
-                    <span class="gate-wave-core"><Icon Name="mic" Size="25" /></span>
-                </div>
-            </section>
-
-            <section class="gate-card">
-                @if (_roomInfo.IsFull)
-                {
-                    <span class="gate-card-icon gate-card-icon-warn"><Icon Name="users" Size="25" /></span>
-                    <p class="eyebrow">SALA COMPLETA</p>
-                    <h2>@_roomInfo.MaxParticipants vozes já estão aqui.</h2>
-                    <p class="gate-card-copy">Esta sala está no limite de pessoas. Assim que alguém sair, um lugar abre — tente atualizar em instantes.</p>
-                    <button type="button" class="button button-accent gate-submit" @onclick="RefreshGateAsync">
-                        <Icon Name="wave" Size="17" /> Atualizar sala
-                    </button>
-                }
-                else if (_roomInfo.RequiresPassword)
-                {
-                    <span class="gate-card-icon"><Icon Name="lock" Size="25" /></span>
-                    <p class="eyebrow">ENTRADA PROTEGIDA</p>
-                    <h2>Qual é a senha?</h2>
-                    <p class="gate-card-copy">Quem criou esta sala pediu uma senha. Digite-a para entrar na conversa.</p>
-
-                    <form class="gate-form" @onsubmit="JoinFromGateAsync" @onsubmit:preventDefault="true">
-                        <label class="field gate-field">
-                            <span class="field-label">Senha da sala</span>
-                            <span class="password-input">
-                                <input type="@(_showGatePassword ? "text" : "password")"
-                                       class="text-input gate-password"
-                                       @bind="_gatePassword"
-                                       placeholder="Digite a senha"
-                                       autocomplete="current-password"
-                                       autofocus />
-                                <button type="button" aria-label="@(_showGatePassword ? "Ocultar senha" : "Mostrar senha")" @onclick="() => _showGatePassword = !_showGatePassword">
-                                    <Icon Name="@(_showGatePassword ? "eye-off" : "eye")" Size="17" />
-                                </button>
-                            </span>
-                        </label>
-
-                        @if (!string.IsNullOrWhiteSpace(_gateError))
-                        {
-                            <p class="gate-error" role="alert"><Icon Name="alert" Size="15" /> @_gateError</p>
-                        }
-
-                        <button type="submit" class="button button-accent gate-submit" disabled="@_joining">
-                            @if (_joining)
-                            {
-                                <span class="button-spinner button-spinner-dark" aria-hidden="true"></span>
-                                <span>Entrando...</span>
-                            }
-                            else
-                            {
-                                <span>Entrar na sala</span>
-                                <Icon Name="arrow-right" Size="17" />
-                            }
-                        </button>
-                    </form>
-                }
-                else
-                {
-                    <span class="gate-card-icon"><Icon Name="wave" Size="25" /></span>
-                    <p class="eyebrow">TUDO PRONTO</p>
-                    <h2>A sala está aberta.</h2>
-                    <p class="gate-card-copy">Entre e junte-se à conversa. Seu microfone será ativado com a sua permissão.</p>
-                    @if (!string.IsNullOrWhiteSpace(_gateError))
-                    {
-                        <p class="gate-error" role="alert"><Icon Name="alert" Size="15" /> @_gateError</p>
-                    }
-                    <button type="button" class="button button-accent gate-submit" @onclick="JoinWithoutPasswordAsync" disabled="@_joining">
-                        @if (_joining)
-                        {
-                            <span class="button-spinner button-spinner-dark" aria-hidden="true"></span>
-                            <span>Entrando...</span>
-                        }
-                        else
-                        {
-                            <span>Entrar na sala</span>
-                            <Icon Name="arrow-right" Size="17" />
-                        }
-                    </button>
-                }
-
-                <div class="gate-identity">
-                    <span>Entrando como</span>
-                    <button type="button" @onclick="OpenNameDialog" title="Alterar seu nome">
-                        <Avatar Name="@Guest.Name" Tone="@Guest.AvatarTone" Size="27" />
-                        <strong>@Guest.Name</strong>
-                        <Icon Name="pencil" Size="13" />
-                    </button>
-                </div>
-            </section>
-        </main>
-
-        <footer class="gate-footer">
-            <span><Icon Name="shield" Size="14" /> Sua voz e sua câmera só são compartilhadas dentro da sala.</span>
-            <span>Onda · conversas que fluem</span>
-        </footer>
-    </div>
+    <RoomEntryGate RoomInfo="_roomInfo!"
+                   GuestName="@Guest.Name"
+                   GuestAvatarTone="Guest.AvatarTone"
+                   @bind-Password="_gatePassword"
+                   @bind-ShowPassword="_showGatePassword"
+                   Error="@_gateError"
+                   Joining="_joining"
+                   OnRefresh="RefreshGateAsync"
+                   OnJoin="JoinFromGateAsync"
+                   OnJoinWithoutPassword="JoinWithoutPasswordAsync"
+                   OnOpenName="OpenNameDialog" />
 }
 else
 {
