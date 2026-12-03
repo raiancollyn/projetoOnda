@@ -67,372 +67,56 @@ else
             OnShareLink="ShareRoomLinkFromMenuAsync" />
 <main class="room-main">
             <section class="stage-shell" aria-label="Palco da sala">
-                @if (!string.IsNullOrWhiteSpace(_jsError))
-                {
-                    <div class="stage-banner stage-banner-error">
-                        <Icon Name="alert" Size="17" />
-                        <span>@_jsError O chat e a lista de pessoas continuam funcionando.</span>
-                    </div>
-                }
-                else if (_mediaReconnecting)
-                {
-                    <div class="stage-banner" role="status">
-                        <Icon Name="wifi" Size="17" />
-                        <span>Reconectando ao servidor de mídia…</span>
-                    </div>
-                }
-                else if (_audioBlocked)
-                {
-                    <div class="stage-banner">
-                        <Icon Name="volume-off" Size="17" />
-                        <span>O navegador bloqueou o áudio de quem está na sala.</span>
-                        <button type="button" @onclick="ResumeAudioAsync">Ativar áudio</button>
-                    </div>
-                }
-
-                <div class="stage-area">
-                    @if (StageHasContent)
-                    {
-                        <div class="stage-toolbar">
-                            <div class="stage-toolbar-copy">
-                                <span class="stage-label"><span class="live-dot"></span> @(FocusedParticipant is not null ? "Em foco" : "No palco")</span>
-                                <span class="stage-subtitle">
-                                    @if (FocusedParticipant is not null)
-                                    {
-                                        <text>@FocusedStageSubtitle</text>
-                                    }
-                                    else if (Shares.Count == 1)
-                                    {
-                                        <text>@(Shares[0].ScreenOn ? "Uma tela em destaque." : "Uma câmera em destaque.")</text>
-                                    }
-                                    else
-                                    {
-                                        <text>@Shares.Count transmissões ao vivo. Clique para ampliar.</text>
-                                    }
-                                </span>
-                            </div>
-                            <div class="stage-toolbar-actions">
-                                @if (ShowSpotlight)
-                                {
-                                    <button type="button" class="stage-grid-button" @onclick="ClearFocus">
-                                        <Icon Name="grid" Size="14" /> Ver grade
-                                    </button>
-                                }
-                                @if (FocusedParticipant is not null)
-                                {
-                                    <button type="button"
-                                            class="stage-grid-button stage-pin-control @(IsPipPinned ? "is-on" : null)"
-                                            @onclick="TogglePinnedPipAsync"
-                                            disabled="@(!CanPinFocused)"
-                                            aria-pressed="@(IsPipPinned ? "true" : "false")"
-                                            title="@PipPinTitle">
-                                        <Icon Name="@PipPinIcon" Size="14" />
-                                        <span class="stage-button-label">@PipPinLabel</span>
-                                    </button>
-                                }
-                                @if (!_nativeMedia)
-                                {
-                                    <button type="button"
-                                            class="stage-grid-button"
-                                            data-onda-pip="true"
-                                            data-pip-id="@(PipTarget?.Id ?? string.Empty)"
-                                            data-pip-name="@(PipTarget?.Name ?? string.Empty)"
-                                            data-pip-tone="@(PipTarget?.ColorIndex ?? 0)"
-                                            data-pip-speaking="@((PipTarget?.Speaking ?? false).ToString().ToLowerInvariant())"
-                                            data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
-                                            data-pip-self="@Guest.Id"
-                                            aria-label="Abrir vídeo em picture-in-picture"
-                                            title="Picture-in-picture"
-                                            @onclick="TogglePipAsync">
-                                        <Icon Name="pip" Size="14" />
-                                        <span class="stage-button-label">PiP</span>
-                                    </button>
-                                }
-                                @if (_localScreenOn && !_nativeMedia)
-                                {
-                                    <button type="button"
-                                            class="stage-grid-button stage-screen-control"
-                                            aria-label="Trocar a tela compartilhada"
-                                            title="Trocar a tela compartilhada"
-                                            disabled="@(_actionPending is not null)"
-                                            @onclick="SwitchScreenAsync">
-                                        <Icon Name="swap" Size="14" />
-                                        <span class="stage-button-label">Trocar tela</span>
-                                    </button>
-                                    <button type="button"
-                                            class="stage-grid-button stage-screen-control @(_localScreenAudioEnabled ? "is-on" : null)"
-                                            aria-label="@ScreenAudioActionLabel"
-                                            aria-pressed="@(_localScreenAudioEnabled ? "true" : "false")"
-                                            title="@ScreenAudioTitle"
-                                            disabled="@(!_localScreenWithAudio || _actionPending is not null || !CanUseScreenAudio)"
-                                            @onclick="ToggleScreenAudioAsync">
-                                        <Icon Name="@(_localScreenWithAudio && _localScreenAudioEnabled ? "volume" : "volume-off")" Size="14" />
-                                        <span class="stage-button-label">@ScreenAudioLabel</span>
-                                    </button>
-                                }
-                                @if (RemoteScreenAudioPeer is ParticipantView remoteScreenAudio)
-                                {
-                                    <div class="stage-remote-audio">
-                                        <button type="button"
-                                                class="stage-grid-button stage-screen-control @(GetVolume(ScreenChannel, remoteScreenAudio.Id) > 0 ? "is-on" : null)"
-                                                aria-label="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? $"Reativar áudio da tela de {remoteScreenAudio.Name}" : $"Silenciar áudio da tela de {remoteScreenAudio.Name}")"
-                                                title="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? "Reativar áudio da tela" : "Silenciar áudio da tela")"
-                                                @onclick="() => ToggleMute(remoteScreenAudio.Id, ScreenChannel)">
-                                            <Icon Name="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? "volume-off" : "volume")" Size="14" />
-                                            <span class="stage-button-label">@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? "Reativar som" : "Silenciar")</span>
-                                        </button>
-                                        <input type="range"
-                                               min="0"
-                                               max="100"
-                                               step="1"
-                                               value="@GetVolume(ScreenChannel, remoteScreenAudio.Id)"
-                                               style="--volume-fill: @(GetVolume(ScreenChannel, remoteScreenAudio.Id))%"
-                                               @oninput="e => ChangeVolume(remoteScreenAudio.Id, ScreenChannel, e)"
-                                               aria-label="@($"Volume do áudio da tela de {remoteScreenAudio.Name}")" />
-                                        <strong>@GetVolume(ScreenChannel, remoteScreenAudio.Id)%</strong>
-                                    </div>
-                                }
-                                <button type="button"
-                                        class="stage-grid-button stage-fullscreen-button"
-                                        aria-label="Tela cheia da sala"
-                                        title="Tela cheia da sala"
-                                        @onclick="ToggleRoomFullscreenAsync">
-                                    <Icon Name="maximize" Size="14" />
-                                    <span class="stage-button-label">Tela cheia</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        @if (FocusedParticipant is ParticipantView focused)
-                        {
-                            @if (FocusedHasMedia)
-                            {
-                                <div class="spotlight-layout @(OtherShares.Count == 0 ? "has-no-rail" : null)">
-                                    <div class="spotlight-feature" @key="focused.Id">
-                                        <RoomMediaTile Participant="focused"
-                                                        IsSelf="@(focused.Id == Guest.Id)"
-                                                        IsFeatured="true"
-                                                        FitOverride="_mediaFit"
-                                                        OnFitChanged="SetMediaFitAsync"
-                                                        OnFocus="FocusShare" />
-                                    </div>
-                                    @if (OtherShares.Count > 0)
-                                    {
-                                        <div class="focus-rail" aria-label="Outras transmissões">
-                                            @foreach (var share in OtherShares)
-                                            {
-                                                <div class="focus-rail-item" @key="share.Id">
-                                                    <RoomMediaTile Participant="share"
-                                                                    IsSelf="@(share.Id == Guest.Id)"
-                                                                    IsThumbnail="true"
-                                                                    FitOverride="_mediaFit"
-                                                                    OnFitChanged="SetMediaFitAsync"
-                                                                    OnFocus="FocusShare" />
-                                                </div>
-                                            }
-                                            <span class="focus-rail-hint">Clique para trocar o foco</span>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="focus-card-layout @(OtherShares.Count == 0 ? "has-no-rail" : null)">
-                                    <article class="focus-avatar-card @(focused.Speaking ? "is-speaking" : null)" @key="focused.Id" data-peer-id="@focused.Id">
-                                        <span class="focus-avatar-glow" aria-hidden="true"></span>
-                                        <div class="focus-avatar">
-                                            <Avatar Name="@focused.Name" Tone="@focused.ColorIndex" Size="144" Speaking="@focused.Speaking" />
-                                            @if (focused.Speaking)
-                                            {
-                                                <span class="focus-speaking-ring" aria-hidden="true"></span>
-                                            }
-                                        </div>
-                                        <h2>@focused.Name</h2>
-                                        <p class="focus-card-status">
-                                            <Icon Name="@(focused.MicOn ? "mic" : "mic-off")" Size="15" />
-                                            @(focused.Speaking ? "Falando agora" : focused.MicOn ? "Microfone ligado" : "Em silêncio")
-                                        </p>
-                                        @if (focused.Speaking)
-                                        {
-                                            <span class="person-live-bars focus-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                                        }
-                                    </article>
-                                    @if (OtherShares.Count > 0)
-                                    {
-                                        <div class="focus-rail focus-rail-people" aria-label="Transmissões ao vivo">
-                                            @foreach (var share in OtherShares)
-                                            {
-                                                <div class="focus-rail-item" @key="share.Id">
-                                                    <RoomMediaTile Participant="share"
-                                                                    IsSelf="@(share.Id == Guest.Id)"
-                                                                    IsThumbnail="true"
-                                                                    FitOverride="_mediaFit"
-                                                                    OnFitChanged="SetMediaFitAsync"
-                                                                    OnFocus="FocusShare" />
-                                                </div>
-                                            }
-                                            <span class="focus-rail-hint">Clique para trocar o foco</span>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                        }
-                        else
-                        {
-                            <div class="media-grid media-grid-count-@Math.Min(Shares.Count, 4)">
-                                @foreach (var share in Shares)
-                                {
-                                    <div class="media-grid-item" @key="share.Id">
-                                        <RoomMediaTile Participant="share"
-                                                        IsSelf="@(share.Id == Guest.Id)"
-                                                        CanFocus="@(Shares.Count > 1)"
-                                                        FitOverride="_mediaFit"
-                                                    OnFitChanged="SetMediaFitAsync"
-                                                    OnFocus="FocusShare" />
-                                    </div>
-                                }
-                            </div>
-                        }
-                    }
-                    else
-                    {
-                        <div class="people-view">
-                            <div class="stage-toolbar people-toolbar">
-                                <div class="stage-toolbar-copy">
-                                    <span class="stage-label"><span class="live-dot"></span> Conversa ao vivo</span>
-                                    <span class="stage-subtitle">@QuietStageSubtitle</span>
-                                </div>
-                                <div class="stage-toolbar-actions">
-                                    <button type="button" class="stage-grid-button" @onclick="CopyRoomLinkAsync">
-                                        <Icon Name="user-plus" Size="14" /> Convidar
-                                    </button>
-                                    @if (!_nativeMedia)
-                                    {
-                                        <button type="button"
-                                                class="stage-grid-button"
-                                                data-onda-pip="true"
-                                                data-pip-id="@(PipTarget?.Id ?? string.Empty)"
-                                                data-pip-name="@(PipTarget?.Name ?? string.Empty)"
-                                                data-pip-tone="@(PipTarget?.ColorIndex ?? 0)"
-                                                data-pip-speaking="@((PipTarget?.Speaking ?? false).ToString().ToLowerInvariant())"
-                                                data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
-                                                data-pip-self="@Guest.Id"
-                                                aria-label="Abrir picture-in-picture"
-                                                title="Picture-in-picture"
-                                                @onclick="TogglePipAsync">
-                                            <Icon Name="pip" Size="14" />
-                                            <span class="stage-button-label">PiP</span>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="stage-grid-button stage-fullscreen-button"
-                                            aria-label="Tela cheia da sala"
-                                            title="Tela cheia da sala"
-                                            @onclick="ToggleRoomFullscreenAsync">
-                                        <Icon Name="maximize" Size="14" />
-                                        <span class="stage-button-label">Tela cheia</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="people-stage people-count-@Math.Min(_room.Participants.Count, 4)">
-                                @foreach (var person in _room.Participants)
-                                {
-                                    var isSelf = person.Id == Guest.Id;
-                                    <article class="person-card @(person.Speaking ? "is-speaking" : null) @(isSelf ? "is-self" : null)"
-                                             data-peer-id="@person.Id"
-                                             @key="person.Id"
-                                             role="button"
-                                             tabindex="0"
-                                             title="@($"Colocar {person.Name} em foco")"
-                                             @onclick="() => FocusParticipant(person.Id)">
-                                        <span class="person-wave-bg" aria-hidden="true"></span>
-                                        <div class="person-avatar">
-                                            <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="96" Speaking="@person.Speaking" />
-                                            @if (person.Speaking)
-                                            {
-                                                <span class="person-speaking-ring" aria-hidden="true"></span>
-                                            }
-                                        </div>
-                                        <div class="person-copy">
-                                            <h2>
-                                                <span>@person.Name</span>
-                                                @if (isSelf)
-                                                {
-                                                    <span class="person-you">você</span>
-                                                }
-                                                @if (person.IsOwner)
-                                                {
-                                                    <span class="person-host" title="Criou esta sala"><Icon Name="crown" Size="12" /></span>
-                                                }
-                                            </h2>
-                                            <p class="person-status @(person.Speaking ? "is-talking" : null) @(IsPunishedNow(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
-                                                <Icon Name="@ParticipantStatusIcon(person)" Size="13" />
-                                                @ParticipantStatusText(person)
-                                            </p>
-                                        </div>
-                                        @if (person.Speaking)
-                                        {
-                                            <span class="person-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                                        }
-                                    </article>
-                                }
-
-                                @if (_room.Participants.Count < 3)
-                                {
-                                    <article class="invite-card">
-                                        <span class="invite-orbit" aria-hidden="true"><span></span><Icon Name="plus" Size="18" /></span>
-                                        <div>
-                                            <h2>A onda fica melhor <br />com companhia.</h2>
-                                            <p>Compartilhe o link e traga mais alguém para a conversa.</p>
-                                        </div>
-                                        <button type="button" class="invite-copy" @onclick="CopyRoomLinkAsync">
-                                            <Icon Name="link" Size="15" />
-                                            <span>Copiar link da sala</span>
-                                        </button>
-                                    </article>
-                                }
-                            </div>
-                        </div>
-                    }
-
-                    @if (_nativeMedia && PinnedPipParticipant is ParticipantView pinnedPip)
-                    {
-                        <div class="pip-pinned-stage" @key="pinnedPip.Id">
-                            @if (pinnedPip.CameraOn || pinnedPip.ScreenOn)
-                            {
-                                <RoomMediaTile Participant="pinnedPip"
-                                                IsSelf="false"
-                                                IsFeatured="true"
-                                                FitOverride="_mediaFit"
-                                                OnFitChanged="SetMediaFitAsync"
-                                                OnFocus="FocusShare" />
-                            }
-                            else
-                            {
-                                <article class="focus-avatar-card @(pinnedPip.Speaking ? "is-speaking" : null)">
-                                    <span class="focus-avatar-glow" aria-hidden="true"></span>
-                                    <div class="focus-avatar">
-                                        <Avatar Name="@pinnedPip.Name" Tone="@pinnedPip.ColorIndex" Size="144" Speaking="@pinnedPip.Speaking" />
-                                        @if (pinnedPip.Speaking)
-                                        {
-                                            <span class="focus-speaking-ring" aria-hidden="true"></span>
-                                        }
-                                    </div>
-                                    <h2>@pinnedPip.Name</h2>
-                                    <p class="focus-card-status">
-                                        <Icon Name="@(pinnedPip.MicOn ? "mic" : "mic-off")" Size="15" />
-                                        @(pinnedPip.Speaking ? "Falando agora" : pinnedPip.MicOn ? "Microfone ligado" : "Em silêncio")
-                                    </p>
-                                    @if (pinnedPip.Speaking)
-                                    {
-                                        <span class="person-live-bars focus-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                                    }
-                                </article>
-                            }
-                        </div>
-                    }
-                </div>
+                <RoomStage JsError="@_jsError"
+                           MediaReconnecting="_mediaReconnecting"
+                           AudioBlocked="_audioBlocked"
+                           StageHasContent="StageHasContent"
+                           ShowSpotlight="ShowSpotlight"
+                           IsPipPinned="IsPipPinned"
+                           CanPinFocused="CanPinFocused"
+                           PipPinTitle="@PipPinTitle"
+                           PipPinIcon="@PipPinIcon"
+                           PipPinLabel="@PipPinLabel"
+                           NativeMedia="_nativeMedia"
+                           MediaFit="_mediaFit"
+                           FocusedParticipant="FocusedParticipant"
+                           FocusedStageSubtitle="@FocusedStageSubtitle"
+                           FocusedHasMedia="FocusedHasMedia"
+                           Shares="Shares"
+                           OtherShares="OtherShares"
+                           QuietStageSubtitle="@QuietStageSubtitle"
+                           Participants="_room.Participants"
+                           GuestId="@Guest.Id"
+                           RemoteScreenAudioPeer="RemoteScreenAudioPeer"
+                           LocalScreenOn="_localScreenOn"
+                           LocalScreenAudioEnabled="_localScreenAudioEnabled"
+                           LocalScreenWithAudio="_localScreenWithAudio"
+                           CanUseScreenAudio="CanUseScreenAudio"
+                           ScreenAudioActionLabel="@ScreenAudioActionLabel"
+                           ScreenAudioTitle="@ScreenAudioTitle"
+                           ScreenAudioLabel="@ScreenAudioLabel"
+                           PipTarget="PipTarget"
+                           PipFollowsActiveSpeaker="PipFollowsActiveSpeaker"
+                           PinnedPipParticipant="PinnedPipParticipant"
+                           ActionPending="@_actionPending"
+                           ScreenChannel="@ScreenChannel"
+                           GetVolume="GetVolume"
+                           IsPunished="IsPunishedNow"
+                           ParticipantStatusIcon="ParticipantStatusIcon"
+                           ParticipantStatusText="ParticipantStatusText"
+                           OnResumeAudio="ResumeAudioAsync"
+                           OnClearFocus="ClearFocus"
+                           OnTogglePinnedPip="TogglePinnedPipAsync"
+                           OnTogglePip="TogglePipAsync"
+                           OnSwitchScreen="SwitchScreenAsync"
+                           OnToggleScreenAudio="ToggleScreenAudioAsync"
+                           OnToggleFullscreen="ToggleRoomFullscreenAsync"
+                           OnCopyLink="CopyRoomLinkAsync"
+                           OnFocusShare="FocusShare"
+                           OnFocusParticipant="FocusParticipant"
+                           OnSetMediaFit="SetMediaFitAsync"
+                           ToggleMute="ToggleMute"
+                           ChangeVolume="ChangeVolume" />
 
                 <RoomDock JsReady="_jsReady"
           ActionPending="@_actionPending"
