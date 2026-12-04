@@ -1,6 +1,5 @@
 using Microsoft.Playwright;
 using Xunit;
-using Xunit.Sdk;
 
 namespace Onda.E2E;
 
@@ -10,15 +9,9 @@ namespace Onda.E2E;
 /// </summary>
 public sealed class LiveKitSmokeTests(OndaLiveKitAppFixture app) : IClassFixture<OndaLiveKitAppFixture>
 {
-    [Fact]
+    [LiveKitFact]
     public async Task LiveKitProvider_TwoParticipants_ConnectAndChat()
     {
-        if (!LiveKitTestSettings.IsConfigured)
-        {
-            throw SkipException.ForSkip(
-                "Defina ONDA_LIVEKIT_URL (e opcionalmente as chaves) para rodar o E2E LiveKit.");
-        }
-
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {

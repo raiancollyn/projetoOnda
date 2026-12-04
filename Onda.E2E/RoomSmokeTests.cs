@@ -350,6 +350,50 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
     }
 
     [Fact]
+    public async Task HandoffToken_TransfersSessionToNewBrowser()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala handoff E2E", password: "senha-e2e-123");
+        await WaitForRoomAsync(host);
+
+        var hostName = (await host.Locator(".people-row .people-name").First.InnerTextAsync())
+            .Replace("você", "", StringComparison.Ordinal)
+            .Trim();
+        Assert.False(string.IsNullOrWhiteSpace(hostName));
+
+        await host.GetByRole(AriaRole.Button, new() { Name = "Configurações da sala" }).ClickAsync();
+        var companionHref = await host.Locator("a.room-menu-item[href^='onda://sala/']").GetAttributeAsync("href");
+        Assert.NotNull(companionHref);
+        var match = System.Text.RegularExpressions.Regex.Match(companionHref!, "handoff=([^&]+)");
+        Assert.True(match.Success, $"Link de handoff sem token: {companionHref}");
+        var token = Uri.UnescapeDataString(match.Groups[1].Value);
+        var code = new Uri(host.Url).Segments[^1].Trim('/');
+
+        var desktopErrors = new List<string>();
+        var desktopConsoleErrors = new List<string>();
+        var desktop = await NewParticipantAsync(browser, desktopErrors, desktopConsoleErrors);
+        desktop.SetDefaultTimeout(15_000);
+        await desktop.GotoAsync($"{app.BaseUrl}/sala/{code}?handoff={Uri.EscapeDataString(token)}");
+        await WaitForRoomAsync(desktop);
+
+        var desktopName = (await desktop.Locator(".people-row .people-name").First.InnerTextAsync())
+            .Replace("você", "", StringComparison.Ordinal)
+            .Trim();
+        Assert.Equal(hostName, desktopName);
+        Assert.Equal(0, await desktop.Locator(".gate-password").CountAsync());
+
+        Assert.Empty(desktopErrors);
+        Assert.Empty(desktopConsoleErrors);
+    }
+
+    [Fact]
     public async Task OwnerCanKickGuest()
     {
         using var playwright = await Playwright.CreateAsync();

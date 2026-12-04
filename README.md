@@ -123,7 +123,7 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre oito cenários:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre nove cenários:
 
 - criar uma sala aberta, enviar uma mensagem no chat e sair;
 - criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante;
@@ -132,7 +132,8 @@ O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o ap
 - contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro;
 - provider LiveKit real: inicialização, room conectada, microfone, câmera, segundo participante e chat;
 - moderação: o dono expulsa o convidado e a presença some;
-- reconexão: o convidado fica offline, volta e a sala/presença são restauradas.
+- reconexão: o convidado fica offline, volta e a sala/presença são restauradas;
+- handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome.
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
@@ -154,6 +155,16 @@ dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
 
 No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis.
+
+O teste de carga é manual e não roda no CI por padrão. Ele cria uma sala, entra com N convidados, valida a presença e troca mensagens:
+
+```powershell
+$env:ONDA_LOAD_URL = "https://onda.dpbr.net"
+$env:ONDA_LOAD_CLIENTS = "3"
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter LoadTest
+```
+
+Use uma URL externa real (produção ou VPS de teste) para validar NAT/WAN; os testes comuns usam loopback. Sem as variáveis, o teste é ignorado.
 
 O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário. Ele falha se houver erro de página ou erro no console.
 
