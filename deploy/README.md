@@ -216,7 +216,8 @@ Security__TrustForwardedHeaders=true
 
 ## Notas
 
-- A stack local (`onda` + LiveKit + TURN, sem Caddy) foi executada com Docker Desktop: build, `/health`, healthcheck, backup no volume, restore do SQLite e portas do LiveKit/TURN passaram. O entrypoint do Coturn foi ajustado para a versão 4.18, que removeu `--no-cli`/`--no-dtls`. Caddy, HTTPS e as portas UDP públicas ainda precisam ser validados em uma VPS real; a integração LiveKit/TURN no app também foi testada com um servidor LiveKit local.
+- A stack local (`onda` + LiveKit + TURN, sem Caddy) foi executada com Docker Desktop: build, `/health`, healthcheck, backup no volume, restore do SQLite e portas do LiveKit/TURN passaram. O entrypoint do Coturn foi ajustado para a versão 4.18, que removeu `--no-cli`/`--no-dtls`.
+- A produção em `https://onda.dpbr.net` roda no Pterodactyl + Nginx e foi validada: `/health` 200, HTTPS/HSTS/CSP, download, 404 e WebSocket do LiveKit (`wss://livekit.dpbr.net`, 101). O Nginx deve enviar `X-Forwarded-For`/`X-Real-IP` para o rate limit e os logs verem o cliente real.
 - Para uma implantação em várias máquinas com LiveKit distribuído, coloque Redis e vários nós atrás de um balanceador. Este pacote é intencionalmente de nó único.
 - As salas ativas usam memória apenas para presença e estado de mídia. Metadados e chat ficam no SQLite e são apagados quando a sala fica vazia; reiniciar o app também limpa o banco porque todas as sessões foram perdidas. O LiveKit descarta as sessões de mídia ao reiniciar.
 - Ajuste o range UDP do LiveKit e do Coturn no Compose e no firewall se precisar de mais sessões simultâneas.

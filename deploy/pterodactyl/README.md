@@ -84,6 +84,11 @@ location / {
     proxy_set_header Connection $onda_connection_upgrade;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    # Sem X-Forwarded-For o app vê todos os clientes como o IP do Nginx,
+    # o que quebra o rate limit por IP e os logs de origem.
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
 }
 ```
 
