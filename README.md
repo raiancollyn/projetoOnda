@@ -123,18 +123,35 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre cinco cenários:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre seis cenários:
 
 - criar uma sala aberta, enviar uma mensagem no chat e sair;
 - criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante;
 - errar a senha, ver o erro do gate e entrar em seguida com a senha correta;
 - cinco clientes no mesmo IP/NAT, com entrada, presença e chat entre todos;
-- contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro.
+- contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro;
+- provider LiveKit real: inicialização, room conectada, microfone, câmera, segundo participante e chat.
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
+
+O cenário LiveKit só roda quando `ONDA_LIVEKIT_URL` está definido; sem a variável ele é marcado como ignorado. Para testar localmente:
+
+```powershell
+docker run --rm -d --name onda-livekit `
+  -p 7880:7880 -p 7881:7881 `
+  -e "LIVEKIT_KEYS=devkey: devsecret-0123456789abcdef0123456789" `
+  livekit/livekit-server:v1.13.11
+
+$env:ONDA_LIVEKIT_URL = "ws://127.0.0.1:7880"
+$env:ONDA_LIVEKIT_API_KEY = "devkey"
+$env:ONDA_LIVEKIT_API_SECRET = "devsecret-0123456789abcdef0123456789"
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
+```
+
+No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis.
 
 O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário. Ele falha se houver erro de página ou erro no console.
 
@@ -259,7 +276,15 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `wwwroot/js/webrtc-media.js` | Microfone, câmera, tela e tracks locais |
 | `wwwroot/js/webrtc-peers.js` | Peers, sinalização, áudio remoto, volume e diagnóstico |
 | `wwwroot/js/webrtc-lifecycle.js` | `initialize`/`dispose`, heartbeat e ciclo da página |
-| `wwwroot/js/livekit-room.js` | Integração com LiveKit SFU |
+| `wwwroot/js/livekit-room.js` | Fachada pública do SFU; preserva os exports usados por `Room.razor` |
+| `wwwroot/js/livekit-shared.js` | Estado mutável, preferências de áudio, notificações e utilitários |
+| `wwwroot/js/livekit-audio.js` | Microfone, RNNoise, volume, dispositivos e fala |
+| `wwwroot/js/livekit-camera.js` | Câmera e troca de dispositivo |
+| `wwwroot/js/livekit-screen.js` | Compartilhamento de tela e áudio da tela |
+| `wwwroot/js/livekit-peers.js` | Eventos da Room, tracks remotos, PiP, volume e sync |
+| `wwwroot/js/livekit-quality.js` | Qualidade e capabilities de câmera/tela |
+| `wwwroot/js/livekit-lifecycle.js` | `initialize`/`dispose`, reconexão, heartbeat e página |
+| `wwwroot/js/livekit-diagnostics.js` | Snapshot de diagnóstico para E2E e depuração |
 | `wwwroot/js/site.js` | Núcleo do cliente: tema, boot, helpers, qualidade, PWA, media fit e fachada `window.onda` |
 | `wwwroot/js/site-native.js` | Ponte com o plugin nativo (mic, câmera, tela, áudio e exit guard) |
 | `wwwroot/js/site-presence.js` | Heartbeat, visibilidade, foco e marca de aba da sala |
@@ -279,6 +304,8 @@ O `ChatStore` continua sendo o ponto único de injeção para persistência. Int
 O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
 
 No mesh, `webrtc.js` é apenas a fachada que reexporta `webrtc-lifecycle.js`, `webrtc-media.js`, `webrtc-quality.js` e `webrtc-peers.js`; eles compartilham o estado mutável de `webrtc-shared.js`. O E2E de sala importa a versão fingerprinted do módulo e valida `initialize`, `getDiagnostics`, peers, qualidade e o contrato de exports.
+
+O mesmo padrão vale para o SFU: `livekit-room.js` reexporta ciclo de vida, áudio, câmera, tela, peers, qualidade e diagnóstico, todos sobre `livekit-shared.js`. O E2E com LiveKit local importa a versão fingerprinted, confirma `roomState: connected`, publica microfone/câmera com dispositivo falso e valida o segundo participante e o chat.
 
 ## Deploy com Docker
 

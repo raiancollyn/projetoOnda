@@ -119,7 +119,7 @@ public sealed class AccessibilityTests(OndaAppFixture app) : IClassFixture<OndaA
         File.WriteAllText(
             Path.Combine(Path.GetTempPath(), $"onda-axe-{label}.txt"),
             report);
-        Assert.True(false, report);
+        Assert.Fail(report);
     }
 
     private static string FormatViolations(IEnumerable<AxeResultItem> violations)

@@ -6,11 +6,25 @@ using Xunit;
 
 namespace Onda.E2E;
 
-public sealed class OndaAppFixture : IAsyncLifetime
+/// <summary>
+/// Sobe o app real numa porta livre e banco temporário. As fixtures concretas
+/// escolhem o provider de mídia e o ambiente extra (por exemplo, LiveKit).
+/// </summary>
+public abstract class OndaAppFixtureBase : IAsyncLifetime
 {
+    private readonly string _provider;
+    private readonly IReadOnlyDictionary<string, string> _extraEnvironment;
     private readonly StringBuilder _logs = new();
     private Process? _process;
     private string? _tempDirectory;
+
+    protected OndaAppFixtureBase(
+        string provider,
+        IReadOnlyDictionary<string, string>? extraEnvironment = null)
+    {
+        _provider = provider;
+        _extraEnvironment = extraEnvironment ?? new Dictionary<string, string>();
+    }
 
     public string BaseUrl { get; private set; } = string.Empty;
 
@@ -52,9 +66,13 @@ public sealed class OndaAppFixture : IAsyncLifetime
         startInfo.Environment["ASPNETCORE_URLS"] = BaseUrl;
         startInfo.Environment["Storage__DatabasePath"] = databasePath;
         startInfo.Environment["Storage__BackupIntervalHours"] = "0";
-        startInfo.Environment["Media__Provider"] = "Mesh";
+        startInfo.Environment["Media__Provider"] = _provider;
         startInfo.Environment["HttpsRedirection__Enabled"] = "false";
         startInfo.Environment["App__PublicUrl"] = BaseUrl;
+        foreach (var (key, value) in _extraEnvironment)
+        {
+            startInfo.Environment[key] = value;
+        }
 
         _process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Não foi possível iniciar o app para o E2E.");
@@ -144,3 +162,6 @@ public sealed class OndaAppFixture : IAsyncLifetime
             ?? throw new InvalidOperationException("Raiz do projeto Onda não encontrada.");
     }
 }
+
+/// <summary>Fixture padrão: provider mesh em memória.</summary>
+public sealed class OndaAppFixture() : OndaAppFixtureBase("Mesh");
