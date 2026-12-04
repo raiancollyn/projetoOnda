@@ -56,8 +56,6 @@ public sealed partial class RoomService
 
     private readonly object _sync = new();
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Dictionary<string, ModerationNoticeView>> _notices =
-        new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
     private readonly ILogger<RoomService> _logger;
     private readonly MediaOptions _media;
@@ -66,6 +64,7 @@ public sealed partial class RoomService
     private readonly RoomHandoffService _handoffs;
     private readonly RoomPresenceService _presence;
     private readonly RoomChatService _chat;
+    private readonly RoomModerationService _moderation;
 
     public RoomService(
         TimeProvider time,
@@ -75,7 +74,8 @@ public sealed partial class RoomService
         RoomPasswordService? passwords = null,
         RoomHandoffService? handoffs = null,
         RoomPresenceService? presence = null,
-        RoomChatService? chat = null)
+        RoomChatService? chat = null,
+        RoomModerationService? moderation = null)
     {
         _time = time;
         _logger = logger;
@@ -91,6 +91,12 @@ public sealed partial class RoomService
             chatStore,
             time,
             NullLogger<RoomChatService>.Instance);
+        _moderation = moderation ?? new RoomModerationService(
+            chatStore,
+            _chat,
+            _passwords,
+            time,
+            NullLogger<RoomModerationService>.Instance);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;

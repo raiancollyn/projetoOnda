@@ -308,10 +308,10 @@ public sealed partial class RoomService
                 return new JoinRoomResult(JoinRoomStatus.NotFound, "Essa sala não existe mais.", null);
             }
 
-            var normalizedDeviceId = NormalizeDeviceId(deviceId);
+            var normalizedDeviceId = RoomModerationService.NormalizeDeviceId(deviceId);
             if (!string.IsNullOrEmpty(normalizedDeviceId))
             {
-                var ban = _chatStore.GetActiveBan(room.Id, normalizedDeviceId, now);
+                var ban = _moderation.GetActiveBan(room.Id, normalizedDeviceId, now);
                 if (ban is not null)
                 {
                     return new JoinRoomResult(
@@ -360,7 +360,7 @@ public sealed partial class RoomService
                     PersistEmptySinceLocked(room);
                 }
                 changed = nameChanged || wasEmpty;
-                ClearNoticeLocked(room.Id, guestId);
+                _moderation.ClearNotice(room.Id, guestId);
                 presenceToken = existing.PresenceToken;
                 snapshot = ToViewLocked(room, includeMessages: true);
             }
@@ -445,7 +445,7 @@ public sealed partial class RoomService
                     PersistEmptySinceLocked(room);
                     StartVisitLocked(room, room.Participants[guestId]);
                     chatChanged |= AddSystemMessageLocked(room, $"{normalizedName} entrou na sala.");
-                    ClearNoticeLocked(room.Id, guestId);
+                    _moderation.ClearNotice(room.Id, guestId);
                     room.LastActivityAt = now;
                     snapshot = ToViewLocked(room, includeMessages: true);
                     changed = true;
