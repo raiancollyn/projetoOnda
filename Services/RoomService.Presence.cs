@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using Microsoft.Extensions.Logging;
 using Onda.Models;
 
 namespace Onda.Services;
@@ -20,44 +18,20 @@ public sealed partial class RoomService
             return;
         }
 
+        var now = _time.GetUtcNow();
         var changed = false;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room) ||
-                !room.Participants.TryGetValue(guestId, out var participant))
+            if (_rooms.TryGetValue(code, out var room))
             {
-                return;
-            }
-
-            var punished = participant.PunishedUntil is { } until && until > _time.GetUtcNow();
-            micOn = micOn && !participant.MicBlocked && !punished;
-            cameraOn = cameraOn && !participant.CameraBlocked && !punished;
-            screenOn = screenOn && !participant.ScreenBlocked && !punished;
-            screenWithAudio = screenOn && screenWithAudio && !participant.ScreenAudioBlocked;
-
-            changed =
-                participant.MicOn != micOn ||
-                participant.CameraOn != cameraOn ||
-                participant.ScreenOn != screenOn ||
-                participant.ScreenWithAudio != screenWithAudio;
-
-            participant.MicOn = micOn;
-            participant.CameraOn = cameraOn;
-            participant.ScreenOn = screenOn;
-            participant.ScreenWithAudio = screenOn && screenWithAudio;
-            if (!micOn)
-            {
-                participant.Speaking = false;
-            }
-
-            participant.LastSeen = _time.GetUtcNow();
-            if (participant.NativeMediaActiveUntil is not null)
-            {
-                participant.NativeMediaActiveUntil = participant.LastSeen.Add(NativeMediaLease);
-            }
-            if (changed)
-            {
-                room.LastActivityAt = participant.LastSeen;
+                changed = _presence.UpdateMediaState(
+                    room,
+                    guestId,
+                    micOn,
+                    cameraOn,
+                    screenOn,
+                    screenWithAudio,
+                    now);
             }
         }
 
@@ -76,16 +50,13 @@ public sealed partial class RoomService
             return;
         }
 
+        var now = _time.GetUtcNow();
         var changed = false;
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room) &&
-                room.Participants.TryGetValue(guestId, out var participant) &&
-                participant.Speaking != speaking)
+            if (_rooms.TryGetValue(code, out var room))
             {
-                participant.Speaking = speaking && participant.MicOn;
-                changed = true;
-                room.LastActivityAt = _time.GetUtcNow();
+                changed = _presence.UpdateSpeaking(room, guestId, speaking, now);
             }
         }
 
@@ -105,12 +76,12 @@ public sealed partial class RoomService
             return;
         }
 
+        var now = _time.GetUtcNow();
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room) &&
-                room.Participants.TryGetValue(guestId, out var participant))
+            if (_rooms.TryGetValue(code, out var room))
             {
-                participant.LastSeen = _time.GetUtcNow();
+                _presence.Touch(room, guestId, now);
             }
         }
     }
@@ -128,14 +99,12 @@ public sealed partial class RoomService
             return;
         }
 
+        var now = _time.GetUtcNow();
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room) &&
-                room.Participants.TryGetValue(guestId, out var participant))
+            if (_rooms.TryGetValue(code, out var room))
             {
-                var now = _time.GetUtcNow();
-                participant.LastSeen = now;
-                participant.LastClientSeen = now;
+                _presence.TouchFromClient(room, guestId, now);
             }
         }
     }
@@ -161,16 +130,8 @@ public sealed partial class RoomService
 
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room) ||
-                !room.Participants.TryGetValue(guestId, out var participant) ||
-                string.IsNullOrEmpty(participant.PresenceToken))
-            {
-                return false;
-            }
-
-            return CryptographicOperations.FixedTimeEquals(
-                System.Text.Encoding.UTF8.GetBytes(participant.PresenceToken),
-                System.Text.Encoding.UTF8.GetBytes(token));
+            return _rooms.TryGetValue(code, out var room) &&
+                   _presence.IsTokenValid(room, guestId, token);
         }
     }
 
@@ -192,7 +153,7 @@ public sealed partial class RoomService
         lock (_sync)
         {
             var room = EnsureRoomLocked(code);
-            return room is not null && !room.Participants.ContainsKey(guestId);
+            return room is not null && _presence.CanCreate(room, guestId);
         }
     }
 
@@ -223,60 +184,30 @@ public sealed partial class RoomService
                 return;
             }
 
-            var leaseUntil = now.Add(NativeMediaLease);
-            if (room.Participants.TryGetValue(guestId, out var participant))
+            var result = _presence.TouchNative(
+                room,
+                guestId,
+                name,
+                avatarTone,
+                presenceToken,
+                now);
+            if (result is null)
             {
-                participant.LastSeen = now;
-                participant.LastClientSeen = now;
-                participant.NativeMediaActiveUntil = leaseUntil;
-                if (room.EmptySince is not null)
-                {
-                    room.EmptySince = null;
-                    PersistEmptySinceLocked(room);
-                }
-                if (!string.Equals(participant.Name, name, StringComparison.Ordinal))
-                {
-                    participant.Name = name;
-                    if (string.Equals(room.OwnerId, guestId, StringComparison.Ordinal))
-                    {
-                        room.OwnerName = name;
-                    }
-                    changed = true;
-                }
+                return;
             }
-            else
+
+            if (result.EmptyCleared)
             {
-                if (room.Participants.Count >= room.MaxParticipants)
-                {
-                    return;
-                }
-
-                room.Participants[guestId] = new ParticipantState
-                {
-                    Id = guestId,
-                    Name = name,
-                    AvatarTone = Math.Clamp(avatarTone, 0, GuestSession.AvatarToneCount - 1),
-                    JoinedAt = now,
-                    LastSeen = now,
-                    LastClientSeen = now,
-                    NativeMediaActiveUntil = leaseUntil,
-                    PresenceToken = string.IsNullOrWhiteSpace(presenceToken)
-                        ? NewPresenceToken()
-                        : presenceToken
-                };
-
-                if (string.Equals(room.OwnerId, guestId, StringComparison.Ordinal))
-                {
-                    room.OwnerName = name;
-                }
-
-                room.EmptySince = null;
                 PersistEmptySinceLocked(room);
-                StartVisitLocked(room, room.Participants[guestId]);
-                room.LastActivityAt = now;
-                chatChanged = AddSystemMessageLocked(room, $"{name} entrou na sala.");
-                changed = true;
             }
+
+            if (result.Entered)
+            {
+                StartVisitLocked(room, result.Participant);
+                chatChanged = AddSystemMessageLocked(room, $"{name} entrou na sala.");
+            }
+
+            changed = result.Changed || result.Entered;
         }
 
         if (changed)
@@ -306,30 +237,21 @@ public sealed partial class RoomService
 
             foreach (var room in _rooms.Values.ToArray())
             {
-                var expiredPunishments = room.Participants.Values
-                    .Where(p => p.PunishedUntil is { } until && until <= now)
-                    .ToArray();
+                var expiredPunishments = _presence.ClearExpiredPunishments(room, now);
                 foreach (var participant in expiredPunishments)
                 {
-                    participant.PunishedUntil = null;
                     if (AddSystemMessageLocked(room, $"O castigo de {participant.Name} terminou."))
                     {
                         chatChangedRooms.Add(room.Id);
                     }
                 }
-                if (expiredPunishments.Length > 0)
+                if (expiredPunishments.Count > 0)
                 {
                     changedRooms.Add(room.Id);
                 }
 
-                var stale = room.Participants.Values
-                    .Where(p =>
-                        (p.NativeMediaActiveUntil is null || p.NativeMediaActiveUntil <= now) &&
-                        (now - p.LastSeen > StaleParticipantAfter ||
-                         now - p.LastClientSeen > ClientPresenceTimeout))
-                    .ToArray();
-
-                if (stale.Length == 0)
+                var stale = _presence.GetStaleParticipants(room, now);
+                if (stale.Count == 0)
                 {
                     continue;
                 }
@@ -416,9 +338,4 @@ public sealed partial class RoomService
             RaiseLobbyChanged();
         }
     }
-
-
-    private static string NewPresenceToken() =>
-        Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-
 }

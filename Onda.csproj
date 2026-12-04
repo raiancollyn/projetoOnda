@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Onda.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- O projeto de testes fica dentro da pasta do app; não deve ser compilado junto. -->
     <Compile Remove="Onda.Tests/**" />
     <Content Remove="Onda.Tests/**" />

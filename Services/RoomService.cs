@@ -22,14 +22,14 @@ public sealed partial class RoomService
     /// the janitor. The browser sends a leave request when the page closes; this
     /// window is the backstop for crashes and network drops.
     /// </summary>
-    public static readonly TimeSpan StaleParticipantAfter = TimeSpan.FromMinutes(2);
+    public static TimeSpan StaleParticipantAfter => RoomPresenceService.StaleParticipantAfter;
 
     /// <summary>
     /// Nenhum participante sobrevive tanto tempo sem contato direto do cliente
     /// (heartbeat do navegador ou ping nativo), mesmo que o circuito do Blazor
     /// continue aberto do lado do servidor.
     /// </summary>
-    public static readonly TimeSpan ClientPresenceTimeout = TimeSpan.FromMinutes(5);
+    public static TimeSpan ClientPresenceTimeout => RoomPresenceService.ClientPresenceTimeout;
 
     /// <summary>
     /// Senha lembrada por este tempo. Depois disso o convidado precisa digitar
@@ -39,7 +39,7 @@ public sealed partial class RoomService
 
     // The native service owns audio/video independently of the suspended WebView.
     // Keep a long lease so delayed HTTP heartbeats do not remove a live call.
-    public static readonly TimeSpan NativeMediaLease = TimeSpan.FromMinutes(30);
+    public static TimeSpan NativeMediaLease => RoomPresenceService.NativeMediaLease;
 
     /// <summary>
     /// A room that becomes empty is kept in SQLite for this grace window so a
@@ -66,6 +66,7 @@ public sealed partial class RoomService
     private readonly ChatStore _chatStore;
     private readonly RoomPasswordService _passwords;
     private readonly RoomHandoffService _handoffs;
+    private readonly RoomPresenceService _presence;
 
     public RoomService(
         TimeProvider time,
@@ -73,7 +74,8 @@ public sealed partial class RoomService
         MediaOptions media,
         ChatStore chatStore,
         RoomPasswordService? passwords = null,
-        RoomHandoffService? handoffs = null)
+        RoomHandoffService? handoffs = null,
+        RoomPresenceService? presence = null)
     {
         _time = time;
         _logger = logger;
@@ -84,6 +86,7 @@ public sealed partial class RoomService
             time,
             NullLogger<RoomPasswordService>.Instance);
         _handoffs = handoffs ?? new RoomHandoffService(time);
+        _presence = presence ?? new RoomPresenceService(time);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;

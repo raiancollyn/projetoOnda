@@ -437,7 +437,7 @@ public sealed partial class RoomService
                         LastSeen = now,
                         LastClientSeen = now,
                         DeviceId = normalizedDeviceId,
-                        PresenceToken = NewPresenceToken()
+                        PresenceToken = _presence.NewToken()
                     };
                     presenceToken = room.Participants[guestId].PresenceToken;
 
