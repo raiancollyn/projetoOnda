@@ -236,7 +236,7 @@ O app aponta para o LiveKit externo pelas variáveis `LIVEKIT_URL`, `LIVEKIT_API
 - **SFU de nó único** no pacote Docker. Para múltiplos nós LiveKit, adicione Redis e balanceamento (o Compose foi deixado deliberadamente simples).
 - **TURN**: o Compose usa Coturn com credenciais estáticas. Para produção maior, rotacione credenciais ou use credenciais TURN temporárias.
 - **NAT/portas**: em uma VPS, libere os ranges UDP no firewall. LiveKit precisa anunciar o IP público; o Compose ativa `use_external_ip`. Se a descoberta falhar, use o fallback de IP nos arquivos de configuração.
-- **Docker não estava instalado no ambiente de desenvolvimento**: os arquivos de container/eggs foram validados sintaticamente e escritos para uma VPS Linux, mas não puderam ser executados nesse ambiente. A integração com LiveKit foi testada de ponta a ponta usando um servidor LiveKit local real.
+- **Docker validado localmente** (Docker Desktop/Windows): build da imagem, `/health`, healthcheck do contêiner, backup no volume e restore do SQLite. A stack completa com LiveKit, TURN e Caddy em uma VPS ainda precisa de validação de rede real. A integração com LiveKit foi testada separadamente com um servidor LiveKit local.
 - **Codec**: o navegador/SFU pode fazer fallback. A preferência é uma dica, não uma garantia de codec.
 
 ### Chamadas no celular e em segundo plano

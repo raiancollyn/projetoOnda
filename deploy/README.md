@@ -216,7 +216,7 @@ Security__TrustForwardedHeaders=true
 
 ## Notas
 
-- O Docker não estava disponível no ambiente onde o código foi desenvolvido; os contêineres e os eggs foram escritos e validados sintaticamente, mas **não puderam ser executados aqui**. A integração LiveKit/TURN no app foi testada localmente com um servidor LiveKit real.
+- O serviço `onda` foi executado localmente com Docker Desktop: build, `/health`, healthcheck, backup no volume e restore do SQLite passaram. A stack completa (`onda` + LiveKit + TURN + Caddy) ainda precisa ser validada em uma VPS com as portas públicas reais. A integração LiveKit/TURN no app foi testada localmente com um servidor LiveKit real.
 - Para uma implantação em várias máquinas com LiveKit distribuído, coloque Redis e vários nós atrás de um balanceador. Este pacote é intencionalmente de nó único.
 - As salas ativas usam memória apenas para presença e estado de mídia. Metadados e chat ficam no SQLite e são apagados quando a sala fica vazia; reiniciar o app também limpa o banco porque todas as sessões foram perdidas. O LiveKit descarta as sessões de mídia ao reiniciar.
 - Ajuste o range UDP do LiveKit e do Coturn no Compose e no firewall se precisar de mais sessões simultâneas.
