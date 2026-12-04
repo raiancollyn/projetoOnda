@@ -16,7 +16,5 @@ exec turnserver \
   --external-ip="${TURN_EXTERNAL_IP}" \
   --min-port="${TURN_MIN_PORT:-49160}" \
   --max-port="${TURN_MAX_PORT:-49200}" \
-  --no-cli \
   --no-multicast-peers \
-  --no-tls \
-  --no-dtls
+  --no-tls
