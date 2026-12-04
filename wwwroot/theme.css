@@ -230,6 +230,11 @@ html[data-theme="dark"] .button-accent:hover {
     color: #14231f;
 }
 
+/* Fundo lima pede texto escuro também no selo decorativo da home. */
+html[data-theme="dark"] .speaking-chip {
+    color: #14231f;
+}
+
 /* Modais escuros */
 
 html[data-theme="dark"] .modal-card {

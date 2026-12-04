@@ -12,36 +12,37 @@
             var isSelf = person.Id == SelfId;
             <div class="people-row @(person.Speaking ? "is-speaking" : null)"
                  data-peer-id="@person.Id"
-                 @key="person.Id"
-                 role="button"
-                 tabindex="0"
-                 title="@($"Colocar {person.Name} em foco")"
-                 @onclick="() => FocusAsync(person.Id)">
+                 @key="person.Id">
                 <div class="people-row-main">
-                    <div class="people-avatar-wrap">
-                        <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="39" Speaking="@person.Speaking" />
-                        @if (person.Speaking)
-                        {
-                            <span class="people-speaking-dot" aria-hidden="true"></span>
-                        }
-                    </div>
+                    <button type="button"
+                            class="people-focus"
+                            title="@($"Colocar {person.Name} em foco")"
+                            @onclick="() => FocusAsync(person.Id)">
+                        <div class="people-avatar-wrap">
+                            <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="39" Speaking="@person.Speaking" />
+                            @if (person.Speaking)
+                            {
+                                <span class="people-speaking-dot" aria-hidden="true"></span>
+                            }
+                        </div>
 
-                    <div class="people-copy">
-                        <span class="people-name">
-                            @person.Name
-                            @if (isSelf)
-                            {
-                                <span class="people-you">você</span>
-                            }
-                            @if (person.IsOwner)
-                            {
-                                <span class="people-host" title="Criou esta sala"><Icon Name="crown" Size="11" /></span>
-                            }
-                        </span>
-                        <span class="people-status @(person.Speaking ? "is-talking" : null) @(IsPunished(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
-                            @StatusText(person)
-                        </span>
-                    </div>
+                        <div class="people-copy">
+                            <span class="people-name">
+                                @person.Name
+                                @if (isSelf)
+                                {
+                                    <span class="people-you">você</span>
+                                }
+                                @if (person.IsOwner)
+                                {
+                                    <span class="people-host" title="Criou esta sala"><Icon Name="crown" Size="11" /></span>
+                                }
+                            </span>
+                            <span class="people-status @(person.Speaking ? "is-talking" : null) @(IsPunished(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
+                                @StatusText(person)
+                            </span>
+                        </div>
+                    </button>
 
                     @if (isSelf)
                     {

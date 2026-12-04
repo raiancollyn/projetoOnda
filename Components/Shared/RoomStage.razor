@@ -74,7 +74,7 @@ else if (AudioBlocked)
                             data-pip-speaking="@((PipTarget?.Speaking ?? false).ToString().ToLowerInvariant())"
                             data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
                             data-pip-self="@GuestId"
-                            aria-label="Abrir vídeo em picture-in-picture"
+                            aria-label="Abrir PiP (picture-in-picture)"
                             title="Picture-in-picture"
                             @onclick="() => OnTogglePip.InvokeAsync()">
                         <Icon Name="pip" Size="14" />
@@ -85,7 +85,7 @@ else if (AudioBlocked)
                 {
                     <button type="button"
                             class="stage-grid-button stage-screen-control"
-                            aria-label="Trocar a tela compartilhada"
+                            aria-label="Trocar tela compartilhada"
                             title="Trocar a tela compartilhada"
                             disabled="@(ActionPending is not null)"
                             @onclick="() => OnSwitchScreen.InvokeAsync()">
@@ -94,13 +94,14 @@ else if (AudioBlocked)
                     </button>
                     <button type="button"
                             class="stage-grid-button stage-screen-control @(LocalScreenAudioEnabled ? "is-on" : null)"
-                            aria-label="@ScreenAudioActionLabel"
                             aria-pressed="@(LocalScreenAudioEnabled ? "true" : "false")"
                             title="@ScreenAudioTitle"
                             disabled="@(!LocalScreenWithAudio || ActionPending is not null || !CanUseScreenAudio)"
                             @onclick="() => OnToggleScreenAudio.InvokeAsync()">
                         <Icon Name="@(LocalScreenWithAudio && LocalScreenAudioEnabled ? "volume" : "volume-off")" Size="14" />
-                        <span class="stage-button-label">@ScreenAudioLabel</span>
+                        <span class="stage-button-label">
+                            <span class="visually-hidden">@ScreenAudioActionLabel: </span>@ScreenAudioLabel
+                        </span>
                     </button>
                 }
                 @if (RemoteScreenAudioPeer is ParticipantView remoteScreenAudio)
@@ -108,7 +109,7 @@ else if (AudioBlocked)
                     <div class="stage-remote-audio">
                         <button type="button"
                                 class="stage-grid-button stage-screen-control @(GetVolume(ScreenChannel, remoteScreenAudio.Id) > 0 ? "is-on" : null)"
-                                aria-label="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? $"Reativar áudio da tela de {remoteScreenAudio.Name}" : $"Silenciar áudio da tela de {remoteScreenAudio.Name}")"
+                                aria-label="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? $"Reativar som do áudio da tela de {remoteScreenAudio.Name}" : $"Silenciar som do áudio da tela de {remoteScreenAudio.Name}")"
                                 title="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? "Reativar áudio da tela" : "Silenciar áudio da tela")"
                                 @onclick="() => ToggleMute(remoteScreenAudio.Id, ScreenChannel)">
                             <Icon Name="@(GetVolume(ScreenChannel, remoteScreenAudio.Id) == 0 ? "volume-off" : "volume")" Size="14" />
@@ -250,7 +251,7 @@ else if (AudioBlocked)
                                 data-pip-speaking="@((PipTarget?.Speaking ?? false).ToString().ToLowerInvariant())"
                                 data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
                                 data-pip-self="@GuestId"
-                                aria-label="Abrir picture-in-picture"
+                                aria-label="Abrir PiP (picture-in-picture)"
                                 title="Picture-in-picture"
                                 @onclick="() => OnTogglePip.InvokeAsync()">
                             <Icon Name="pip" Size="14" />
@@ -272,13 +273,14 @@ else if (AudioBlocked)
                 @foreach (var person in Participants)
                 {
                     var isSelf = person.Id == GuestId;
-                    <article class="person-card @(person.Speaking ? "is-speaking" : null) @(isSelf ? "is-self" : null)"
+                    <div class="person-card @(person.Speaking ? "is-speaking" : null) @(isSelf ? "is-self" : null)"
                              data-peer-id="@person.Id"
                              @key="person.Id"
                              role="button"
                              tabindex="0"
                              title="@($"Colocar {person.Name} em foco")"
-                             @onclick="() => OnFocusParticipant.InvokeAsync(person.Id)">
+                             @onclick="() => OnFocusParticipant.InvokeAsync(person.Id)"
+                             @onkeydown="e => HandlePersonKeyDownAsync(e, person.Id)">
                         <span class="person-wave-bg" aria-hidden="true"></span>
                         <div class="person-avatar">
                             <Avatar Name="@person.Name" Tone="@person.ColorIndex" Size="96" Speaking="@person.Speaking" />
@@ -308,7 +310,7 @@ else if (AudioBlocked)
                         {
                             <span class="person-live-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                         }
-                    </article>
+                    </div>
                 }
 
                 @if (Participants.Count < 3)
@@ -419,4 +421,9 @@ else if (AudioBlocked)
     [Parameter] public EventCallback<bool> OnSetMediaFit { get; set; }
     [Parameter] public Action<string, string> ToggleMute { get; set; } = (_, _) => { };
     [Parameter] public Action<string, string, ChangeEventArgs> ChangeVolume { get; set; } = (_, _, _) => { };
+
+    private Task HandlePersonKeyDownAsync(KeyboardEventArgs args, string participantId) =>
+        args.Key is "Enter" or " " or "Spacebar"
+            ? OnFocusParticipant.InvokeAsync(participantId)
+            : Task.CompletedTask;
 }

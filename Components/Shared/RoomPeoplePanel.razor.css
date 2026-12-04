@@ -43,7 +43,6 @@
 .people-row {
     border: 1px solid transparent;
     border-radius: 0.85rem;
-    cursor: pointer;
     transition: background-color 180ms ease, border-color 180ms ease;
 }
 
@@ -57,9 +56,25 @@
     background: rgba(205, 242, 124, 0.035);
 }
 
-.people-row:focus-visible {
+.people-focus {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.people-focus:focus-visible {
     outline: 2px solid rgba(205, 242, 124, 0.72);
     outline-offset: 3px;
+    border-radius: 0.7rem;
 }
 
 .people-row-main {

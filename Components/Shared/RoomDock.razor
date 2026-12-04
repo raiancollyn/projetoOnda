@@ -12,7 +12,6 @@
                 @onclick="ToggleMicrophoneAsync"
                 disabled="@(!JsReady || ActionPending is not null || !CanUseMic)"
                 aria-pressed="@(LocalMicOn ? "true" : "false")"
-                aria-label="@(LocalMicOn ? "Silenciar microfone" : HasMic ? "Dessilenciar microfone" : "Permitir microfone")"
                 title="@(!CanUseMic ? "O administrador bloqueou o microfone." : LocalMicOn ? "Silenciar microfone" : HasMic ? "Dessilenciar microfone" : "Permitir microfone")">
             <span class="dock-control-icon">
                 @if (ActionPending == "mic")
@@ -24,7 +23,9 @@
                     <Icon Name="@(LocalMicOn ? "mic" : "mic-off")" Size="19" />
                 }
             </span>
-            <span class="dock-control-label">@(LocalMicOn ? "Silenciar" : "Dessilenciar")</span>
+            <span class="dock-control-label">
+                @(LocalMicOn ? "Silenciar" : HasMic ? "Dessilenciar" : "Ativar")<span class="visually-hidden"> microfone</span>
+            </span>
         </button>
 
         @if (LocalCameraOn && (NativeMedia || CameraDeviceCount > 1 || CameraTorchSupported))
@@ -57,7 +58,7 @@
             <button type="button"
                     class="dock-control dock-camera-settings"
                     @onclick="OpenCameraDialogAsync"
-                    aria-label="Opções da câmera"
+                    aria-label="Ajustes da câmera"
                     title="Escolher câmera ou lanterna">
                 <span class="dock-control-icon"><Icon Name="sliders" Size="18" /></span>
                 <span class="dock-control-label">Ajustes</span>
@@ -123,7 +124,7 @@
                     data-pip-follow="@PipFollowsActiveSpeaker.ToString().ToLowerInvariant()"
                     data-pip-self="@GuestId"
                     @onclick="TogglePipAsync"
-                    aria-label="Abrir picture-in-picture"
+                    aria-label="Abrir PiP (picture-in-picture)"
                     title="Picture-in-picture">
                 <span class="dock-control-icon"><Icon Name="pip" Size="19" /></span>
                 <span class="dock-control-label">PiP</span>

@@ -32,5 +32,5 @@ jobs:
       - name: Compilar testes E2E
         run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
 
-      - name: Rodar smoke test E2E
+      - name: Rodar testes E2E (fluxo e acessibilidade)
         run: dotnet test Onda.E2E/Onda.E2E.csproj -c Debug --no-build --nologo

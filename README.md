@@ -135,6 +135,8 @@ dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 
 O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário. Ele falha se houver erro de página ou erro no console.
 
+A acessibilidade é verificada no mesmo projeto com `axe-core` (`Deque.AxeCore.Playwright`) na home, no modal de criação, na sala (pessoas, chat e destaque), no diálogo de saída e no gate de senha, nos temas claro e escuro. Qualquer violação encontrada pelo axe falha o teste.
+
 O que já está coberto:
 
 - criação de sala e entrada com ou sem senha;
