@@ -168,6 +168,46 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.Empty(guestConsoleErrors);
     }
 
+    [Fact]
+    public async Task PasswordRoom_WrongPasswordShowsErrorAndAllowsRetry()
+    {
+        const string password = "senha-e2e-123";
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala senha errada E2E", password);
+        await WaitForRoomAsync(host);
+
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+        var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+
+        var passwordField = guest.Locator(".gate-password");
+        await passwordField.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await passwordField.FillAsync("senha-errada-999");
+        await guest.Locator(".gate-submit").ClickAsync();
+        await guest.Locator(".gate-error").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await passwordField.FillAsync(password);
+        await guest.Locator(".gate-submit").ClickAsync();
+        await WaitForRoomAsync(guest);
+
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        Assert.Empty(hostErrors);
+        Assert.Empty(guestErrors);
+        Assert.Empty(hostConsoleErrors);
+        Assert.Empty(guestConsoleErrors);
+    }
+
     private static async Task<IPage> NewParticipantAsync(
         IBrowser browser,
         ICollection<string> pageErrors,
