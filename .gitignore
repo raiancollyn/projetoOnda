@@ -9,3 +9,5 @@ Data/
 *.db-shm
 .env
 deploy/.env
+node_modules/
+.lighthouseci/

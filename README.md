@@ -159,6 +159,49 @@ node tools\contrast-check.mjs
 
 O script lê os tokens direto de `wwwroot/app.css` e `wwwroot/theme.css` e confere os pares de texto/fundo nos dois temas contra o mínimo **WCAG AA (4.5:1)**. Ele sai com código de erro quando algum par fica abaixo, e também roda no CI.
 
+## Performance (Lighthouse)
+
+O [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) roda no workflow `.github/workflows/lighthouse.yml` com o preset **desktop**, três execuções por build e orçamento de performance:
+
+| Métrica | Limite |
+| --- | --- |
+| Performance | ≥ 0.95 |
+| Acessibilidade, boas práticas e SEO | ≥ 0.98 |
+| First Contentful Paint | ≤ 1,8 s |
+| Largest Contentful Paint | ≤ 2,5 s |
+| Total Blocking Time | ≤ 300 ms |
+| Cumulative Layout Shift | ≤ 0.1 |
+
+Para rodar localmente, publique o app (o build de `bin/` não serve para `Production` porque os static web assets ficam no publish):
+
+```powershell
+dotnet publish Onda.csproj -c Release -o "$env:TEMP\onda-publish"
+```
+
+Em outro terminal, suba o app publicado:
+
+```powershell
+$env:ASPNETCORE_URLS = "http://127.0.0.1:5080"
+$env:ASPNETCORE_ENVIRONMENT = "Production"
+$env:Storage__DatabasePath = "$env:TEMP\onda-lighthouse.db"
+$env:Storage__BackupIntervalHours = "0"
+$env:Media__Provider = "Mesh"
+$env:HttpsRedirection__Enabled = "false"
+$env:App__PublicUrl = "http://127.0.0.1:5080"
+
+Set-Location "$env:TEMP\onda-publish"
+dotnet Onda.dll
+```
+
+Com o app no ar:
+
+```powershell
+npm ci
+npm run lighthouse
+```
+
+Os relatórios HTML/JSON ficam em `.lighthouseci/` (ignorado no Git). No CI, a pasta é publicada como artifact `lighthouse-report`.
+
 ## Arquitetura
 
 ```
@@ -192,7 +235,13 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Services/RoomChatService.cs` | Envio, limites, mensagens de sistema e leitura do chat |
 | `Services/RoomModerationService.cs` | Bloqueios, castigo, expulsão, banimento, dono e avisos |
 | `Services/RoomLifecycleService.cs` | Criação, entrada, saída, renomeação, snapshots e persistência de salas |
-| `Services/ChatStore.cs` | Persistência SQLite de salas e mensagens; limpeza ao esvaziar |
+| `Services/ChatStore.cs` | Fachada da persistência, delegando para os stores de `Services/Storage/` |
+| `Services/Storage/SqliteDatabase.cs` | Arquivo, conexões, esquema, migrações, backup e checkpoint do SQLite |
+| `Services/Storage/RoomStore.cs` | Salas, configurações, visitas, expiração e limpeza |
+| `Services/Storage/ChatMessageStore.cs` | Mensagens e limite por sala |
+| `Services/Storage/RoomAccessStore.cs` | Autorizações de senha por convidado |
+| `Services/Storage/RoomBanStore.cs` | Banimentos por dispositivo |
+| `Services/Storage/GuestIdentityRepository.cs` | Identidade persistida do convidado |
 | `Models/StorageOptions.cs` | Caminho configurável do banco |
 | `Services/LiveKitTokenService.cs` | JWT de entrada no LiveKit, assinado com HMAC-SHA256 |
 | `Models/MediaOptions.cs` | Provider, capacidade, ICE/TURN e preferências de qualidade |
@@ -206,6 +255,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `deploy/livekit/` | LiveKit standalone em container |
 
 O `RoomLifecycleService` é o dono do lock que protege o dicionário de salas e o `RoomState` compartilhado. O `RoomService` usa o mesmo lock nas fachadas de presença, chat e moderação; nenhum serviço deve acessar o estado das salas sem ele.
+
+O `ChatStore` continua sendo o ponto único de injeção para persistência. Internamente ele apenas delega: `SqliteDatabase` cuida do arquivo/esquema/backup, e `RoomStore`, `ChatMessageStore`, `RoomAccessStore`, `RoomBanStore` e `GuestIdentityRepository` cuidam de uma tabela ou grupo coeso de tabelas. Nenhum serviço de sala fala SQL diretamente.
 
 ## Deploy com Docker
 

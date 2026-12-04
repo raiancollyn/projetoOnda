@@ -1,0 +1,79 @@
+name: Lighthouse
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Performance (Lighthouse)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar Lighthouse CI
+        run: npm ci
+
+      - name: Publicar app
+        run: dotnet publish Onda.csproj -c Release -o "$RUNNER_TEMP/onda-app" --nologo
+
+      - name: Subir app
+        run: |
+          cd "$RUNNER_TEMP/onda-app"
+          ASPNETCORE_URLS=http://127.0.0.1:5080 \
+          ASPNETCORE_ENVIRONMENT=Production \
+          Storage__DatabasePath="$RUNNER_TEMP/onda.db" \
+          Storage__BackupIntervalHours=0 \
+          Media__Provider=Mesh \
+          HttpsRedirection__Enabled=false \
+          App__PublicUrl=http://127.0.0.1:5080 \
+          dotnet Onda.dll > "$RUNNER_TEMP/onda.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/onda.pid"
+
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5080/health >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "O app não respondeu em /health:"
+          cat "$RUNNER_TEMP/onda.log"
+          exit 1
+
+      - name: Rodar Lighthouse
+        run: npx lhci autorun --config=.lighthouserc.json
+
+      - name: Parar app
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/onda.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/onda.pid")" || true
+          fi
+
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: .lighthouseci
+          retention-days: 14

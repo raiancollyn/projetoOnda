@@ -1,0 +1,14 @@
+{
+  "name": "onda-lighthouse",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Auditoria Lighthouse do app Onda",
+  "scripts": {
+    "lighthouse": "lhci autorun",
+    "lighthouse:collect": "lhci collect",
+    "lighthouse:assert": "lhci assert"
+  },
+  "devDependencies": {
+    "@lhci/cli": "0.16.1"
+  }
+}
