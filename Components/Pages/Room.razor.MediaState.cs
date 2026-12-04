@@ -9,8 +9,7 @@ using Onda.Components.Shared;
 namespace Onda.Components.Pages;
 
 public partial class Room
-{
-    private async Task InitializeInteropAsync()
+{    private async Task InitializeInteropAsync()
     {
         _jsInitializing = true;
         try
@@ -207,6 +206,7 @@ public partial class Room
     }
 
 
+
     private async Task ReconcilePeersAsync()
     {
         if (_jsModule is null || _room is null)
@@ -265,6 +265,7 @@ public partial class Room
     }
 
 
+
     private async Task SyncMediaElementsAsync()
     {
         if (_jsModule is null)
@@ -281,6 +282,7 @@ public partial class Room
             // The page is probably navigating away.
         }
     }
+
 
 
     private async Task FlushPendingSignalsAsync()
@@ -309,6 +311,7 @@ public partial class Room
             }
         }
     }
+
 
 
     private void HandleRoomChanged(string roomId)
@@ -357,6 +360,7 @@ public partial class Room
     }
 
 
+
     private void HandleSignal(RelaySignal signal)
     {
         if (_disposed ||
@@ -396,6 +400,7 @@ public partial class Room
             }
         });
     }
+
 
 
     private void ApplyRoom(RoomView room, bool initial)
@@ -489,6 +494,7 @@ public partial class Room
     }
 
 
+
     [JSInvokable]
     public Task OnNativeMicChanged(bool enabled)    {
         if (_disposed || !_nativeMedia)
@@ -498,6 +504,7 @@ public partial class Room
 
         return OnLocalMediaStateChanged(enabled, true, _localCameraOn, _localScreenOn, false);
     }
+
 
 
     [JSInvokable]
@@ -512,6 +519,7 @@ public partial class Room
     }
 
 
+
     [JSInvokable]
     public Task OnNativeScreenChanged(bool enabled)
     {
@@ -522,6 +530,7 @@ public partial class Room
 
         return OnLocalMediaStateChanged(_localMicOn, true, _localCameraOn, enabled, false);
     }
+
 
 
     [JSInvokable]
@@ -588,6 +597,7 @@ public partial class Room
     }
 
 
+
     [JSInvokable]
     public Task OnSpeakingChanged(bool speaking)
     {
@@ -598,6 +608,7 @@ public partial class Room
 
         return Task.CompletedTask;
     }
+
 
 
     [JSInvokable]
@@ -616,6 +627,7 @@ public partial class Room
 
         return Task.CompletedTask;
     }
+
 
 
     [JSInvokable]
@@ -638,6 +650,7 @@ public partial class Room
     }
 
 
+
     /// <summary>O servidor de mídia caiu; o cliente tenta reconectar sozinho.</summary>
     public Task OnMediaReconnecting()
     {
@@ -650,6 +663,7 @@ public partial class Room
         StateHasChanged();
         return Task.CompletedTask;
     }
+
 
 
     /// <summary>Reconexão concluída: microfone e câmera ativos voltam sozinhos.</summary>
@@ -669,691 +683,6 @@ public partial class Room
         }
 
         return Task.CompletedTask;
-    }
-
-
-    private async Task ToggleMicrophoneAsync()
-    {
-        if (_actionPending is not null)
-        {
-            return;
-        }
-
-        if (_nativeMedia)
-        {
-            _actionPending = "mic";
-            var nextMic = !_localMicOn;
-            try
-            {
-                await JS.InvokeVoidAsync("onda.setNativeMic", nextMic);
-                await OnLocalMediaStateChanged(nextMic, true, false, false, false);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Toasts.Show("Não foi possível alterar o microfone.", ToastKind.Error);
-            }
-            finally
-            {
-                _actionPending = null;
-                StateHasChanged();
-            }
-            return;
-        }
-
-        if (_jsModule is null)
-        {
-            return;
-        }
-
-        _actionPending = "mic";
-        try
-        {
-            await _jsModule.InvokeVoidAsync("toggleMicrophone");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível alterar o microfone.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task ToggleCameraAsync()
-    {
-        if (_actionPending is not null)
-        {
-            return;
-        }
-
-        if (_nativeMedia)
-        {
-            _actionPending = "camera";
-            var nextCamera = !_localCameraOn;
-            try
-            {
-                var enabled = await JS.InvokeAsync<bool>("onda.setNativeCamera", nextCamera);
-                await OnLocalMediaStateChanged(_localMicOn, true, enabled, false, false);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                Toasts.Show("Não foi possível alterar a câmera.", ToastKind.Error);
-            }
-            finally
-            {
-                _actionPending = null;
-                StateHasChanged();
-            }
-            return;
-        }
-
-        if (_jsModule is null)
-        {
-            return;
-        }
-
-        _actionPending = "camera";
-        try
-        {
-            await _jsModule.InvokeVoidAsync("toggleCamera");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível alterar a câmera.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task OpenCameraDialogAsync()
-    {
-        _cameraOptionsError = null;
-        await RefreshCameraOptionsAsync();
-        _showCameraDialog = true;
-        StateHasChanged();
-    }
-
-
-    private async Task RefreshCameraOptionsAsync()
-    {
-        if ((!_nativeMedia && _jsModule is null) || !_localCameraOn)
-        {
-            return;
-        }
-
-        try
-        {
-            var options = _nativeMedia
-                ? await JS.InvokeAsync<CameraOptionsView>("onda.getNativeCameraOptions")
-                : await _jsModule!.InvokeAsync<CameraOptionsView>("getCameraOptions");
-            if (options is null)
-            {
-                return;
-            }
-
-            _cameraDevices = options.Devices ?? [];
-            _cameraTorchSupported = options.TorchSupported;
-            _cameraTorchOn = options.TorchOn;
-            _cameraOptionsError = null;
-
-            var active = options.ActiveDeviceId;
-            if (string.IsNullOrWhiteSpace(active) ||
-                !_cameraDevices.Any(device => device.DeviceId == active))
-            {
-                active = _cameraDevices.FirstOrDefault()?.DeviceId ?? string.Empty;
-            }
-
-            _currentCameraId = active;
-            _activeCameraId = active;
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            _cameraOptionsError = "Não foi possível consultar as câmeras.";
-        }
-
-        if (!_disposed)
-        {
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task SwitchCameraAsync()
-    {
-        if ((!_nativeMedia && _jsModule is null) ||
-            _cameraOptionsBusy ||
-            string.IsNullOrWhiteSpace(_activeCameraId) ||
-            _activeCameraId == _currentCameraId)
-        {
-            return;
-        }
-
-        var target = _activeCameraId;
-        _cameraOptionsBusy = true;
-        _cameraOptionsError = null;
-        try
-        {
-            var changed = _nativeMedia
-                ? await JS.InvokeAsync<bool>("onda.switchNativeCamera", target)
-                : await _jsModule!.InvokeAsync<bool>("switchCamera", target);
-            if (!changed)
-            {
-                _cameraOptionsError = "Não foi possível trocar a câmera. Verifique a permissão do navegador.";
-                _activeCameraId = _currentCameraId;
-            }
-            else if (_nativeMedia)
-            {
-                // CameraX switches asynchronously; give it a moment so the
-                // torch capability is reported for the new camera.
-                await Task.Delay(350);
-            }
-
-            await RefreshCameraOptionsAsync();
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            _cameraOptionsError = "Não foi possível trocar a câmera.";
-            _activeCameraId = _currentCameraId;
-        }
-        finally
-        {
-            _cameraOptionsBusy = false;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task ToggleCameraTorchAsync(ChangeEventArgs args)
-    {
-        if ((!_nativeMedia && _jsModule is null) || _cameraOptionsBusy)
-        {
-            return;
-        }
-
-        var enabled = args.Value is bool value && value;
-        _cameraOptionsBusy = true;
-        _cameraOptionsError = null;
-        try
-        {
-            var changed = _nativeMedia
-                ? await JS.InvokeAsync<bool>("onda.setNativeCameraTorch", enabled)
-                : await _jsModule!.InvokeAsync<bool>("setCameraTorch", enabled);
-            if (changed)
-            {
-                _cameraTorchOn = enabled;
-            }
-            else
-            {
-                _cameraTorchOn = !enabled;
-                _cameraOptionsError = "Esta câmera não permitiu alterar a lanterna.";
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            _cameraTorchOn = !enabled;
-            _cameraOptionsError = "Não foi possível alterar a lanterna.";
-        }
-        finally
-        {
-            _cameraOptionsBusy = false;
-            StateHasChanged();
-        }
-    }
-
-
-    private void CloseCameraDialog() => _showCameraDialog = false;
-
-
-    private static string CameraLabel(CameraDeviceView device)
-    {
-        var facing = device.Facing switch
-        {
-            "environment" => "Traseira",
-            "user" => "Frontal",
-            _ => null
-        };
-
-        if (string.IsNullOrWhiteSpace(facing))
-        {
-            return device.Label;
-        }
-
-        var label = device.Label.ToLowerInvariant();
-        var alreadyDescribesFacing = device.Facing == "environment"
-            ? label.Contains("traseira") || label.Contains("back") || label.Contains("rear") ||
-              label.Contains("environment")
-            : label.Contains("frontal") || label.Contains("front") || label.Contains("user");
-
-        return alreadyDescribesFacing ? device.Label : $"{facing} · {device.Label}";
-    }
-
-
-    private async Task ToggleScreenAsync()
-    {
-        if (_actionPending is not null)
-        {
-            return;
-        }
-
-        if (_nativeMedia)
-        {
-            await ToggleNativeScreenAsync();
-            return;
-        }
-
-        if (_jsModule is null)
-        {
-            return;
-        }
-
-        _actionPending = "screen";
-        try
-        {
-            await _jsModule.InvokeVoidAsync("toggleScreenShare", CanUseScreenAudio);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível compartilhar a tela.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task ToggleNativeScreenAsync()
-    {
-        var wasSharing = _localScreenOn;
-        _actionPending = "screen";
-        StateHasChanged();
-        try
-        {
-            if (wasSharing)
-            {
-                await JS.InvokeVoidAsync("onda.stopNativeScreenShare");
-            }
-            else
-            {
-                var requested = await JS.InvokeAsync<bool>(
-                    "onda.startNativeScreenShare",
-                    ToJsQuality(_screenQuality));
-                if (!requested)
-                {
-                    Toasts.Show("Não foi possível solicitar o compartilhamento de tela.", ToastKind.Error);
-                    return;
-                }
-            }
-
-            var targetState = !wasSharing;
-            var observed = false;
-            for (var attempt = 0; attempt < 12; attempt++)
-            {
-                await Task.Delay(500);
-                var current = await JS.InvokeAsync<bool>("onda.getNativeScreenShare");
-                if (current == targetState)
-                {
-                    observed = true;
-                    break;
-                }
-            }
-
-            var screenOn = await JS.InvokeAsync<bool>("onda.getNativeScreenShare");
-            var cameraOn = await JS.InvokeAsync<bool>("onda.getNativeCamera");
-            var micOn = await JS.InvokeAsync<bool>("onda.getNativeMic");
-            await OnLocalMediaStateChanged(micOn, true, cameraOn, screenOn, false);
-
-            if (!wasSharing && !observed)
-            {
-                Toasts.Show(
-                    "O compartilhamento de tela não foi autorizado.",
-                    ToastKind.Info);
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível compartilhar a tela.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task SwitchScreenAsync()
-    {
-        if (_jsModule is null || _actionPending is not null || !_localScreenOn)
-        {
-            return;
-        }
-
-        _actionPending = "screen";
-        try
-        {
-            await _jsModule.InvokeAsync<bool>("switchScreenSource", CanUseScreenAudio);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível trocar a tela compartilhada.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task ToggleScreenAudioAsync()
-    {
-        if (_jsModule is null || _actionPending is not null || !_localScreenWithAudio ||
-            !CanUseScreenAudio)
-        {
-            return;
-        }
-
-        var nextEnabled = !_localScreenAudioEnabled;
-        _actionPending = "screen-audio";
-        try
-        {
-            var changed = await _jsModule.InvokeAsync<bool>("setScreenAudioEnabled", nextEnabled);
-            if (changed)
-            {
-                _localScreenAudioEnabled = nextEnabled;
-                if (_joined)
-                {
-                    Rooms.UpdateMediaState(
-                        Code,
-                        Guest.Id,
-                        _localMicOn,
-                        _localCameraOn,
-                        _localScreenOn,
-                        _localScreenWithAudio);
-                }
-                Toasts.Show(
-                    nextEnabled ? "Áudio da tela ativado." : "Áudio da tela silenciado.",
-                    ToastKind.Info);
-            }
-            else
-            {
-                Toasts.Show("Esta transmissão não tem uma faixa de áudio da tela.", ToastKind.Error);
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível alterar o áudio da tela.", ToastKind.Error);
-        }
-        finally
-        {
-            _actionPending = null;
-            StateHasChanged();
-        }
-    }
-
-
-    private async Task ResumeAudioAsync()
-    {
-        if (_jsModule is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _jsModule.InvokeVoidAsync("resumeAudioPlayback");
-            _audioBlocked = false;
-            StateHasChanged();
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível ativar o áudio. Tente novamente.", ToastKind.Error);
-        }
-    }
-
-
-    private async Task TogglePipAsync()
-    {
-        try
-        {
-            var target = PipTarget;
-            if (target is null)
-            {
-                Toasts.Show("Ainda não há ninguém na sala para mostrar.", ToastKind.Info, 5000);
-                return;
-            }
-
-            var opened = await JS.InvokeAsync<bool>(
-                "onda.toggleParticipantPip",
-                new
-                {
-                    id = target.Id,
-                    name = target.Name,
-                    tone = target.ColorIndex,
-                    speaking = target.Speaking,
-                    follow = PipFollowsActiveSpeaker,
-                    selfId = Guest.Id
-                });
-
-            if (!opened)
-            {
-                Toasts.Show(
-                    "O picture-in-picture não está disponível neste navegador.",
-                    ToastKind.Info,
-                    6000);
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível abrir o picture-in-picture.", ToastKind.Error);
-        }
-    }
-
-
-    private void FocusShare(string peerId) => FocusParticipant(peerId);
-
-
-    private void FocusParticipant(string peerId)
-    {
-        if (string.IsNullOrWhiteSpace(peerId))
-        {
-            return;
-        }
-
-        _focusedPeerId = _focusedPeerId == peerId ? null : peerId;
-        _panelOpen = false;
-        _ = UpdatePipFocusAsync();
-    }
-
-
-    private async Task TogglePinnedPipAsync()
-    {
-        var focused = FocusedParticipant;
-        if (focused is null || focused.Id == Guest.Id)
-        {
-            return;
-        }
-
-        _pinnedPipPeerId = _pinnedPipPeerId == focused.Id
-            ? null
-            : focused.Id;
-
-        await UpdatePipFocusAsync();
-    }
-
-
-    private void ClearFocus()
-    {
-        _focusedPeerId = null;
-        _pinnedPipPeerId = null;
-        _ = UpdatePipFocusAsync();
-    }
-
-
-    private async Task UpdatePipFocusAsync()
-    {
-        try
-        {
-            var target = PipTarget;
-            object? payload = target is null
-                ? null
-                : new
-                {
-                    id = target.Id,
-                    name = target.Name,
-                    tone = target.ColorIndex,
-                    speaking = target.Speaking,
-                    follow = PipFollowsActiveSpeaker,
-                    selfId = Guest.Id
-                };
-            await JS.InvokeVoidAsync("onda.updatePipTarget", payload);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            // O circuito pode estar sendo encerrado durante a troca de foco.
-        }
-
-        try
-        {
-            if (_jsModule is not null)
-            {
-                await _jsModule.InvokeVoidAsync("setPipFocus", _pinnedPipPeerId);
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException)
-        {
-            // A camada nativa ou o circuito pode não estar disponível.
-        }
-    }
-
-
-    private async Task SetMediaFitAsync(bool contain)
-    {
-        if (_mediaFit == contain)
-        {
-            return;
-        }
-
-        _mediaFit = contain;
-        try
-        {
-            await JS.InvokeVoidAsync("onda.setMediaFit", contain ? "contain" : "cover");
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
-        {
-            // The preference still applies to the current session.
-        }
-    }
-
-
-    private async Task ToggleRoomFullscreenAsync()
-    {
-        try
-        {
-            var entered = await JS.InvokeAsync<bool>("onda.toggleFullscreen", ".room-app");
-            if (!entered)
-            {
-                Toasts.Show("Este navegador não permitiu entrar em tela cheia.", ToastKind.Error);
-            }
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            Toasts.Show("Não foi possível alternar a tela cheia.", ToastKind.Error);
-        }
-    }
-
-
-    private int GetVolume(string channel, string peerId)
-    {
-        var values = channel == ScreenChannel ? _screenVolumes : _voiceVolumes;
-        return values.TryGetValue(peerId, out var value) ? value : 80;
-    }
-
-
-    private string VolumeIconFor(string peerId)
-    {
-        if (GetVolume(VoiceChannel, peerId) == 0 && GetVolume(ScreenChannel, peerId) == 0)
-        {
-            return "volume-off";
-        }
-
-        return GetVolume(VoiceChannel, peerId) == 0 ? "volume-off" : "volume";
-    }
-
-
-    private void ChangeVolume(string peerId, string channel, ChangeEventArgs args)
-    {
-        if (!int.TryParse(args.Value?.ToString(), out var value))
-        {
-            return;
-        }
-
-        SetVolume(peerId, channel, Math.Clamp(value, 0, 100));
-    }
-
-
-    private void ToggleMute(string peerId, string channel)
-    {
-        var current = GetVolume(channel, peerId);
-        SetVolume(peerId, channel, current == 0 ? 80 : 0);
-    }
-
-
-    private void SetVolume(string peerId, string channel, int value)
-    {
-        var values = channel == ScreenChannel ? _screenVolumes : _voiceVolumes;
-        values[peerId] = value;
-        _ = ApplyVolumeAsync(peerId, channel, value);
-        StateHasChanged();
-    }
-
-
-    private async Task ApplyVolumeAsync(string peerId, string channel, int value)
-    {
-        if (_jsModule is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _jsModule.InvokeVoidAsync("setPeerVolume", peerId, channel, value / 100.0);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-        {
-            // Volume will be re-applied when the next audio track arrives.
-        }
-    }
-
-
-    private async Task PushInitialVolumesAsync()
-    {
-        if (_jsModule is null || _room is null)
-        {
-            return;
-        }
-
-        foreach (var participant in _room.Participants.Where(p => p.Id != Guest.Id))
-        {
-            try
-            {
-                await _jsModule.InvokeVoidAsync("setPeerVolume", participant.Id, VoiceChannel, GetVolume(VoiceChannel, participant.Id) / 100.0);
-                await _jsModule.InvokeVoidAsync("setPeerVolume", participant.Id, ScreenChannel, GetVolume(ScreenChannel, participant.Id) / 100.0);
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
-            {
-                break;
-            }
-        }
     }
 
 }
