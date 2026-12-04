@@ -23,7 +23,7 @@ public sealed partial class RoomService
         ChatSendResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Você não está mais nesta sala.";
                 return false;
@@ -53,7 +53,7 @@ public sealed partial class RoomService
 
         lock (_sync)
         {
-            if (!_rooms.ContainsKey(code))
+            if (!_lifecycle.Contains(code))
             {
                 return [];
             }

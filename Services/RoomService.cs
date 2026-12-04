@@ -52,10 +52,7 @@ public sealed partial class RoomService
     /// <summary>Short-lived, one-time token used to move a guest identity to the desktop app.</summary>
     public static TimeSpan HandoffLifetime => RoomHandoffService.Lifetime;
 
-    private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-
     private readonly object _sync = new();
-    private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
     private readonly ILogger<RoomService> _logger;
     private readonly MediaOptions _media;
@@ -65,6 +62,7 @@ public sealed partial class RoomService
     private readonly RoomPresenceService _presence;
     private readonly RoomChatService _chat;
     private readonly RoomModerationService _moderation;
+    private readonly RoomLifecycleService _lifecycle;
 
     public RoomService(
         TimeProvider time,
@@ -75,7 +73,8 @@ public sealed partial class RoomService
         RoomHandoffService? handoffs = null,
         RoomPresenceService? presence = null,
         RoomChatService? chat = null,
-        RoomModerationService? moderation = null)
+        RoomModerationService? moderation = null,
+        RoomLifecycleService? lifecycle = null)
     {
         _time = time;
         _logger = logger;
@@ -97,6 +96,15 @@ public sealed partial class RoomService
             _passwords,
             time,
             NullLogger<RoomModerationService>.Instance);
+        _lifecycle = lifecycle ?? new RoomLifecycleService(
+            chatStore,
+            _passwords,
+            _presence,
+            _chat,
+            _moderation,
+            media,
+            time,
+            NullLogger<RoomLifecycleService>.Instance);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;

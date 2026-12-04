@@ -22,7 +22,7 @@ public sealed partial class RoomService
         var changed = false;
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room))
+            if (_lifecycle.TryGet(code, out var room))
             {
                 changed = _presence.UpdateMediaState(
                     room,
@@ -54,7 +54,7 @@ public sealed partial class RoomService
         var changed = false;
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room))
+            if (_lifecycle.TryGet(code, out var room))
             {
                 changed = _presence.UpdateSpeaking(room, guestId, speaking, now);
             }
@@ -79,7 +79,7 @@ public sealed partial class RoomService
         var now = _time.GetUtcNow();
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room))
+            if (_lifecycle.TryGet(code, out var room))
             {
                 _presence.Touch(room, guestId, now);
             }
@@ -102,7 +102,7 @@ public sealed partial class RoomService
         var now = _time.GetUtcNow();
         lock (_sync)
         {
-            if (_rooms.TryGetValue(code, out var room))
+            if (_lifecycle.TryGet(code, out var room))
             {
                 _presence.TouchFromClient(room, guestId, now);
             }
@@ -130,7 +130,7 @@ public sealed partial class RoomService
 
         lock (_sync)
         {
-            return _rooms.TryGetValue(code, out var room) &&
+            return _lifecycle.TryGet(code, out var room) &&
                    _presence.IsTokenValid(room, guestId, token);
         }
     }
@@ -235,7 +235,7 @@ public sealed partial class RoomService
         {
             PruneRoomAccessLocked(now);
 
-            foreach (var room in _rooms.Values.ToArray())
+            foreach (var room in _lifecycle.Values.ToArray())
             {
                 var expiredPunishments = _presence.ClearExpiredPunishments(room, now);
                 foreach (var participant in expiredPunishments)
@@ -312,7 +312,7 @@ public sealed partial class RoomService
 
             foreach (var roomId in expired)
             {
-                _rooms.Remove(roomId);
+                _lifecycle.Remove(roomId);
             }
 
             if (expired.Count > 0)

@@ -32,6 +32,7 @@ builder.Services.AddSingleton<RoomHandoffService>();
 builder.Services.AddSingleton<RoomPresenceService>();
 builder.Services.AddSingleton<RoomChatService>();
 builder.Services.AddSingleton<RoomModerationService>();
+builder.Services.AddSingleton<RoomLifecycleService>();
 builder.Services.AddSingleton<RoomService>();
 builder.Services.AddSingleton<GuestIdentityStore>();
 builder.Services.AddSingleton<PresenceRateLimiter>();

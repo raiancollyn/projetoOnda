@@ -41,7 +41,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -84,7 +84,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -133,7 +133,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -186,7 +186,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -229,7 +229,7 @@ public sealed partial class RoomService
         string roomId;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room) ||
+            if (!_lifecycle.TryGet(code, out var room) ||
                 !string.Equals(room.OwnerId, ownerId, StringComparison.Ordinal))
             {
                 return [];
@@ -255,7 +255,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -295,7 +295,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;
@@ -348,7 +348,7 @@ public sealed partial class RoomService
         ModerationResult result;
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room))
+            if (!_lifecycle.TryGet(code, out var room))
             {
                 error = "Apenas o administrador da sala pode fazer isso.";
                 return false;

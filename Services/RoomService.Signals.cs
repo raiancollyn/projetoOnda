@@ -24,7 +24,7 @@ public sealed partial class RoomService
 
         lock (_sync)
         {
-            if (!_rooms.TryGetValue(code, out var room) ||
+            if (!_lifecycle.TryGet(code, out var room) ||
                 !room.Participants.ContainsKey(fromId) ||
                 !room.Participants.ContainsKey(toId))
             {
