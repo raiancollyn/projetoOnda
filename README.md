@@ -123,14 +123,17 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real, cria uma sala, envia uma mensagem no chat e sai:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre dois fluxos:
+
+- criar uma sala aberta, enviar uma mensagem no chat e sair;
+- criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante.
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
 
-O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário.
+O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário. Ele falha se houver erro de página ou erro no console.
 
 O que já está coberto:
 

@@ -10,46 +10,171 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
     {
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await LaunchBrowserAsync(playwright);
-        var page = await browser.NewPageAsync();
-        page.SetDefaultTimeout(15_000);
 
         var pageErrors = new List<string>();
         var consoleErrors = new List<string>();
+        var page = await NewParticipantAsync(browser, pageErrors, consoleErrors);
+        page.SetDefaultTimeout(15_000);
+
+        await page.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(page, "Sala E2E", password: null);
+        await WaitForRoomAsync(page);
+
+        await OpenChatAsync(page);
+        await SendChatAsync(page, "Mensagem do teste E2E");
+        await page.GetByText("Mensagem do teste E2E").WaitForAsync();
+
+        await LeaveRoomAsync(page);
+
+        Assert.Empty(pageErrors);
+        Assert.Empty(consoleErrors);
+    }
+
+    [Fact]
+    public async Task PasswordRoom_SecondParticipant_JoinsChatsAndLeaves()
+    {
+        const string roomName = "Sala protegida E2E";
+        const string password = "senha-e2e-123";
+        const string message = "Oi da segunda pessoa";
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, roomName, password);
+        await WaitForRoomAsync(host);
+
+        var roomUrl = host.Url;
+        Assert.Contains("/sala/", roomUrl, StringComparison.Ordinal);
+
+        var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(roomUrl);
+
+        // A sala tem senha: o convidado cai no gate antes de entrar.
+        var passwordField = guest.Locator(".gate-password");
+        await passwordField.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+        await passwordField.FillAsync(password);
+        await guest.Locator(".gate-submit").ClickAsync();
+        await WaitForRoomAsync(guest);
+
+        // O anfitrião vê a presença do segundo participante.
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        // A mensagem enviada pelo convidado chega ao chat do anfitrião.
+        await OpenChatAsync(guest);
+        await SendChatAsync(guest, message);
+        await OpenChatAsync(host);
+        await host.GetByText(message).WaitForAsync();
+
+        // Ao sair, a presença some também para o anfitrião.
+        await LeaveRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 1);
+
+        await LeaveRoomAsync(host);
+
+        Assert.Empty(hostErrors);
+        Assert.Empty(guestErrors);
+        Assert.Empty(hostConsoleErrors);
+        Assert.Empty(guestConsoleErrors);
+    }
+
+    private static async Task<IPage> NewParticipantAsync(
+        IBrowser browser,
+        ICollection<string> pageErrors,
+        ICollection<string> consoleErrors)
+    {
+        // Cada participante usa um contexto próprio para receber outro cookie de convidado.
+        var context = await browser.NewContextAsync();
+        var page = await context.NewPageAsync();
         page.PageError += (_, error) => pageErrors.Add(error);
-        page.Console += (_, message) =>
+        page.Console += (_, consoleMessage) =>
         {
-            if (string.Equals(message.Type, "error", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(consoleMessage.Type, "error", StringComparison.OrdinalIgnoreCase))
             {
-                consoleErrors.Add(message.Text);
+                consoleErrors.Add(consoleMessage.Text);
             }
         };
 
-        await page.GotoAsync(app.BaseUrl);
+        return page;
+    }
+
+    private static async Task CreateRoomAsync(IPage page, string name, string? password)
+    {
         await page.GetByRole(AriaRole.Button, new() { Name = "Criar minha sala" }).ClickAsync();
 
         var dialog = page.Locator(".modal-card");
         await dialog.WaitForAsync();
-        await dialog.Locator("input[type='text']").First.FillAsync("Sala E2E");
-        await dialog.GetByRole(AriaRole.Button, new() { Name = "Criar sala" }).ClickAsync();
+        await dialog.Locator("input[type='text']").First.FillAsync(name);
 
+        if (password is not null)
+        {
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Com senha" }).ClickAsync();
+            await dialog.Locator("input[type='password']").FillAsync(password);
+        }
+
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Criar sala" }).ClickAsync();
+    }
+
+    private static async Task WaitForRoomAsync(IPage page)
+    {
         await page.WaitForURLAsync("**/sala/**", new() { Timeout = 20_000 });
         await page.Locator(".room-app").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+    }
 
+    private static async Task OpenChatAsync(IPage page)
+    {
         await page.GetByRole(AriaRole.Button, new() { Name = "Abrir chat" }).First.ClickAsync();
-        var chatInput = page.Locator("#chat-input");
-        await chatInput.WaitForAsync();
-        await chatInput.FillAsync("Mensagem do teste E2E");
-        await chatInput.PressAsync("Enter");
-        await page.GetByText("Mensagem do teste E2E").WaitForAsync();
+        await page.Locator("#chat-input").WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+    }
 
+    private static async Task ShowPeopleAsync(IPage page)
+    {
+        // No desktop o painel é fixo e a aba Pessoas já está visível; no mobile
+        // (<= 980px) é preciso abrir o painel pelo botão do dock.
+        var peopleTab = page.GetByRole(AriaRole.Tab, new() { Name = "Pessoas" });
+        if (await peopleTab.IsVisibleAsync())
+        {
+            await peopleTab.ClickAsync();
+            return;
+        }
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Ver pessoas" }).ClickAsync();
+    }
+
+    private static async Task SendChatAsync(IPage page, string message)
+    {
+        var input = page.Locator("#chat-input");
+        await input.FillAsync(message);
+        await input.PressAsync("Enter");
+        await page.Locator(".chat-log").GetByText(message).WaitForAsync();
+    }
+
+    private static async Task WaitForPeopleCountAsync(IPage page, int expected)
+    {
+        await page.WaitForFunctionAsync(
+            "(expected) => document.querySelectorAll('.people-row').length === expected",
+            expected,
+            new PageWaitForFunctionOptions { Timeout = 20_000 });
+    }
+
+    private static async Task LeaveRoomAsync(IPage page)
+    {
+        var origin = new Uri(page.Url).GetLeftPart(UriPartial.Authority);
         await page.Locator(".dock-leave").ClickAsync();
-        var leaveDialog = page.Locator(".modal-card");
-        await leaveDialog.WaitForAsync();
-        await leaveDialog.GetByRole(AriaRole.Button, new() { Name = "Sair da sala" }).ClickAsync();
-        await page.WaitForURLAsync($"{app.BaseUrl}/", new() { Timeout = 20_000 });
-
-        Assert.Empty(pageErrors);
-        Assert.Empty(consoleErrors);
+        var dialog = page.Locator(".modal-card");
+        await dialog.WaitForAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Sair da sala" }).ClickAsync();
+        await page.WaitForURLAsync($"{origin}/", new() { Timeout = 20_000 });
     }
 
     private static async Task<IBrowser> LaunchBrowserAsync(IPlaywright playwright)
