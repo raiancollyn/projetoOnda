@@ -123,10 +123,12 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre dois fluxos:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre quatro cenários:
 
 - criar uma sala aberta, enviar uma mensagem no chat e sair;
-- criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante.
+- criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante;
+- cinco clientes saindo do mesmo IP/NAT, com entrada, presença e chat entre todos;
+- contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro.
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
@@ -161,16 +163,17 @@ O script lê os tokens direto de `wwwroot/app.css` e `wwwroot/theme.css` e confe
 
 ## Performance (Lighthouse)
 
-O [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) roda no workflow `.github/workflows/lighthouse.yml` com o preset **desktop**, três execuções por build e orçamento de performance:
+O [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) roda no workflow `.github/workflows/lighthouse.yml` em dois perfis, com três execuções por build:
 
-| Métrica | Limite |
-| --- | --- |
-| Performance | ≥ 0.95 |
-| Acessibilidade, boas práticas e SEO | ≥ 0.98 |
-| First Contentful Paint | ≤ 1,8 s |
-| Largest Contentful Paint | ≤ 2,5 s |
-| Total Blocking Time | ≤ 300 ms |
-| Cumulative Layout Shift | ≤ 0.1 |
+| Métrica | Desktop | Mobile |
+| --- | --- | --- |
+| Performance | ≥ 0.95 | ≥ 0.85 |
+| Acessibilidade | ≥ 0.98 | ≥ 0.95 |
+| Boas práticas / SEO | ≥ 0.98 | ≥ 0.98 |
+| First Contentful Paint | ≤ 1,8 s | ≤ 2,5 s |
+| Largest Contentful Paint | ≤ 2,5 s | ≤ 2,5 s |
+| Total Blocking Time | ≤ 300 ms | ≤ 600 ms |
+| Cumulative Layout Shift | ≤ 0.1 | ≤ 0.1 |
 
 Para rodar localmente, publique o app (o build de `bin/` não serve para `Production` porque os static web assets ficam no publish):
 
@@ -198,9 +201,10 @@ Com o app no ar:
 ```powershell
 npm ci
 npm run lighthouse
+npm run lighthouse:mobile
 ```
 
-Os relatórios HTML/JSON ficam em `.lighthouseci/` (ignorado no Git). No CI, a pasta é publicada como artifact `lighthouse-report`.
+Os relatórios HTML/JSON ficam em `.lighthouseci/` e `.lighthouseci-mobile/` (ignorados no Git). No CI, as duas pastas são publicadas como artifact `lighthouse-report`.
 
 ## Arquitetura
 
@@ -250,13 +254,23 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Components/Shared/Room*.razor` | Header, palco, dock, chat, pessoas, gate e diálogos da sala |
 | `wwwroot/js/webrtc.js` | Mesh P2P, sinalização e ajustes de encoding |
 | `wwwroot/js/livekit-room.js` | Integração com LiveKit SFU |
+| `wwwroot/js/site.js` | Núcleo do cliente: tema, boot, helpers, qualidade, PWA, media fit e fachada `window.onda` |
+| `wwwroot/js/site-native.js` | Ponte com o plugin nativo (mic, câmera, tela, áudio e exit guard) |
+| `wwwroot/js/site-presence.js` | Heartbeat, visibilidade, foco e marca de aba da sala |
+| `wwwroot/js/site-pull-to-refresh.js` | Pull-to-refresh da sala no mobile |
+| `wwwroot/js/site-pip.js` | PiP de vídeo, participante e janela do desktop |
+| `wwwroot/js/site-notifications.js` | Preferências, sons e notificações de chat |
+| `wwwroot/js/site-desktop-capture.js` | Captura de tela via seletor nativo do app desktop |
 | `wwwroot/app.css` | Design system e responsividade |
+| `wwwroot/room-*.css` | Estilos da sala divididos por frame, palco, dock/painel, responsivo, leitura e diálogos |
 | `deploy/` | Compose, Caddy, Coturn, Caddyfile e eggs Pterodactyl |
 | `deploy/livekit/` | LiveKit standalone em container |
 
 O `RoomLifecycleService` é o dono do lock que protege o dicionário de salas e o `RoomState` compartilhado. O `RoomService` usa o mesmo lock nas fachadas de presença, chat e moderação; nenhum serviço deve acessar o estado das salas sem ele.
 
 O `ChatStore` continua sendo o ponto único de injeção para persistência. Internamente ele apenas delega: `SqliteDatabase` cuida do arquivo/esquema/backup, e `RoomStore`, `ChatMessageStore`, `RoomAccessStore`, `RoomBanStore` e `GuestIdentityRepository` cuidam de uma tabela ou grupo coeso de tabelas. Nenhum serviço de sala fala SQL diretamente.
+
+O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
 
 ## Deploy com Docker
 

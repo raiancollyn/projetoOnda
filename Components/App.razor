@@ -50,7 +50,15 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Onda.styles.css"]" />
     <link rel="stylesheet" href="@Assets["theme.css"]" />
-    <link rel="stylesheet" href="@Assets["room.css"]" />
+    <link rel="stylesheet" href="@Assets["room-base.css"]" />
+    <link rel="stylesheet" href="@Assets["room-stage.css"]" />
+    <link rel="stylesheet" href="@Assets["room-chrome.css"]" />
+    <link rel="stylesheet" href="@Assets["room-responsive.css"]" />
+    <link rel="stylesheet" href="@Assets["room-readability.css"]" />
+    <link rel="stylesheet" href="@Assets["room-dialog-quality.css"]" />
+    <link rel="stylesheet" href="@Assets["room-install.css"]" />
+    <link rel="stylesheet" href="@Assets["room-quality.css"]" />
+    <link rel="stylesheet" href="@Assets["room-share.css"]" />
     <ImportMap nonce="@cspNonce" />
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 </head>
@@ -72,6 +80,12 @@
 
     <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
     <ReconnectModal />
+    <script src="@Assets["js/site-desktop-capture.js"]"></script>
+    <script src="@Assets["js/site-native.js"]"></script>
+    <script src="@Assets["js/site-presence.js"]"></script>
+    <script src="@Assets["js/site-pull-to-refresh.js"]"></script>
+    <script src="@Assets["js/site-pip.js"]"></script>
+    <script src="@Assets["js/site-notifications.js"]"></script>
     <script src="@Assets["js/site.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>

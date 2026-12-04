@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -82,6 +83,85 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
 
         await LeaveRoomAsync(host);
 
+        Assert.Empty(hostErrors);
+        Assert.Empty(guestErrors);
+        Assert.Empty(hostConsoleErrors);
+        Assert.Empty(guestConsoleErrors);
+    }
+
+    [Fact]
+    public async Task SharedIp_MultipleParticipants_JoinChatAndLeave()
+    {
+        const int guestCount = 4;
+        const string messagePrefix = "mensagem do participante";
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+
+        var stopwatch = Stopwatch.StartNew();
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala NAT E2E", password: null);
+        await WaitForRoomAsync(host);
+        var roomUrl = host.Url;
+
+        // Todos os clientes saem de 127.0.0.1 (mesmo IP/NAT) e usam cookies distintos.
+        var guests = new List<IPage>();
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+        for (var index = 0; index < guestCount; index++)
+        {
+            var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+            guest.SetDefaultTimeout(15_000);
+            await guest.GotoAsync(roomUrl);
+            await guest.WaitForFunctionAsync(
+                "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+            if (await guest.Locator(".gate-submit").IsVisibleAsync())
+            {
+                await guest.Locator(".gate-submit").ClickAsync();
+            }
+
+            await WaitForRoomAsync(guest);
+            guests.Add(guest);
+        }
+
+        await ShowPeopleAsync(host);
+        try
+        {
+            await WaitForPeopleCountAsync(host, guestCount + 1);
+        }
+        catch (Exception ex)
+        {
+            var names = await host.Locator(".people-row").AllInnerTextsAsync();
+            var guestInfo = string.Join(" | ", await Task.WhenAll(guests.Select(async guest =>
+                $"{guest.Url} app={await guest.Locator(".room-app").CountAsync()} gate={await guest.Locator(".gate-submit").CountAsync()}")));
+            throw new InvalidOperationException(
+                $"hostRows={names.Count} [{string.Join(", ", names.Select(n => n.Replace('\n', ' ')))}] " +
+                $"guests={guestInfo} hostErrors=[{string.Join(" | ", hostErrors)}] guestErrors=[{string.Join(" | ", guestErrors)}]",
+                ex);
+        }
+
+        for (var index = 0; index < guests.Count; index++)
+        {
+            await OpenChatAsync(guests[index]);
+            await SendChatAsync(guests[index], $"{messagePrefix} {index + 1}");
+        }
+
+        await OpenChatAsync(host);
+        for (var index = 1; index <= guests.Count; index++)
+        {
+            await host.GetByText($"{messagePrefix} {index}").WaitForAsync();
+        }
+
+        stopwatch.Stop();
+
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(90),
+            $"O fluxo com {guestCount + 1} clientes levou {stopwatch.Elapsed.TotalSeconds:0.0}s.");
         Assert.Empty(hostErrors);
         Assert.Empty(guestErrors);
         Assert.Empty(hostConsoleErrors);

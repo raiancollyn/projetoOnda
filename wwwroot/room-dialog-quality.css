@@ -1,0 +1,306 @@
+/* ---------- Screen quality dialog ---------- */
+
+.quality-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+
+.quality-mode {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: rgba(255, 255, 255, 0.34);
+}
+
+.quality-mode-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    flex: 0 0 auto;
+    border-radius: 0.65rem;
+    background: var(--ink);
+    color: var(--lime);
+}
+
+.quality-mode-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.quality-mode-copy strong {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.quality-mode-copy span {
+    color: var(--ink-muted);
+    font-size: 0.63rem;
+    line-height: 1.4;
+}
+
+.quality-capacity {
+    flex: 0 0 auto;
+    padding: 0.3rem 0.46rem;
+    border-radius: 999px;
+    background: rgba(205, 242, 124, 0.45);
+    color: var(--ink);
+    font-size: 0.55rem;
+    font-weight: 680;
+    white-space: nowrap;
+}
+
+.quality-presets {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.quality-preset {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.7rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: rgba(255, 255, 255, 0.28);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.quality-preset:hover {
+    border-color: var(--line-strong);
+    background: rgba(255, 255, 255, 0.6);
+}
+
+.quality-preset.is-selected {
+    border-color: var(--ink);
+    background: rgba(205, 242, 124, 0.3);
+    box-shadow: 0 0 0 2px rgba(21, 35, 31, 0.045);
+}
+
+.quality-preset-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.quality-preset > span:nth-child(2) {
+    color: var(--ink-soft);
+    font-size: 0.56rem;
+    line-height: 1.3;
+}
+
+.quality-preset small {
+    color: var(--ink-muted);
+    font-size: 0.51rem;
+    line-height: 1.3;
+}
+
+.quality-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.quality-grid .text-input {
+    min-height: 2.8rem;
+    padding-right: 2rem;
+    font-size: 0.8rem;
+    background: rgba(255, 255, 255, 0.62);
+}
+
+.quality-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.7rem;
+}
+
+.quality-label-row strong {
+    color: var(--ink);
+    font-size: 0.7rem;
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+}
+
+.quality-bitrate input[type="range"] {
+    width: 100%;
+    height: 1.1rem;
+    margin: 0.15rem 0 0;
+    accent-color: var(--ink);
+    cursor: pointer;
+}
+
+.quality-scale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--ink-muted);
+    font-size: 0.53rem;
+}
+
+.quality-scale span:nth-child(2) {
+    color: var(--ink-soft);
+    font-weight: 620;
+}
+
+.quality-browser-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.75rem 0.8rem;
+    border: 1px solid rgba(255, 111, 89, 0.28);
+    border-radius: 0.7rem;
+    background: rgba(255, 111, 89, 0.08);
+    color: var(--ink-soft);
+    font-size: 0.66rem;
+    line-height: 1.5;
+}
+
+.quality-browser-warning .onda-icon {
+    flex: 0 0 auto;
+    margin-top: 0.05rem;
+    color: #c74b36;
+}
+
+.quality-browser-warning strong {
+    color: var(--ink);
+}
+
+.quality-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.65rem 0.7rem;
+    border: 1px solid rgba(21, 35, 31, 0.09);
+    border-radius: 0.65rem;
+    background: rgba(21, 35, 31, 0.035);
+    color: var(--ink-soft);
+    font-size: 0.64rem;
+    line-height: 1.5;
+}
+
+.quality-note .onda-icon {
+    flex: 0 0 auto;
+    margin-top: 0.03rem;
+    color: var(--ink-muted);
+}
+
+.quality-field-hint {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--ink-muted);
+    font-size: 0.58rem;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.quality-actions {
+    align-items: center;
+}
+
+.quality-reset {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.18rem;
+    cursor: pointer;
+}
+
+.quality-reset:hover {
+    color: var(--ink);
+}
+
+@media (max-width: 700px) {
+    .quality-presets {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .quality-mode-copy span {
+        display: none;
+    }
+
+    .quality-grid {
+        gap: 0.5rem;
+    }
+
+    .quality-actions {
+        align-items: stretch;
+        flex-direction: row;
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        margin-top: 0.9rem;
+        padding-bottom: 0.15rem;
+        background: var(--cream);
+        border-top: 1px solid var(--line);
+        box-shadow: none;
+    }
+
+    .quality-actions .modal-buttons {
+        width: 100%;
+        flex-wrap: nowrap;
+    }
+
+    .quality-actions .modal-buttons .button {
+        flex: 1;
+        min-width: 0;
+        padding-inline: 0.4rem;
+        font-size: 0.68rem;
+        white-space: nowrap;
+    }
+
+    .quality-reset {
+        display: none;
+    }
+}
+
+@media (max-height: 620px) and (min-width: 701px) {
+    .room-header {
+        min-height: 4rem;
+    }
+
+    .person-card,
+    .invite-card {
+        min-height: 9.5rem;
+        padding: 0.9rem;
+    }
+
+    .person-card .avatar {
+        width: 4rem !important;
+        height: 4rem !important;
+    }
+
+    .person-avatar .avatar {
+        --avatar-size: 4rem;
+    }
+
+    .stage-toolbar {
+        padding-bottom: 0.35rem;
+    }
+
+    .dock {
+        padding-block: 0.3rem;
+    }
+}
+
+
+

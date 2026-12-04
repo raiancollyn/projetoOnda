@@ -60,8 +60,11 @@ jobs:
           cat "$RUNNER_TEMP/onda.log"
           exit 1
 
-      - name: Rodar Lighthouse
+      - name: Rodar Lighthouse (desktop)
         run: npx lhci autorun --config=.lighthouserc.json
+
+      - name: Rodar Lighthouse (mobile)
+        run: npx lhci autorun --config=.lighthouserc.mobile.json
 
       - name: Parar app
         if: always()
@@ -75,5 +78,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-report
-          path: .lighthouseci
+          path: |
+            .lighthouseci
+            .lighthouseci-mobile
           retention-days: 14

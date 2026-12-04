@@ -1,0 +1,172 @@
+/* ---------- Readability boost ---------- */
+
+.room-title-block > p {
+    color: rgba(247, 243, 235, 0.58);
+    font-size: 0.67rem;
+}
+
+.room-access-badge {
+    color: rgba(205, 242, 124, 0.82);
+    font-size: 0.55rem;
+}
+
+.room-live-badge {
+    color: rgba(247, 243, 235, 0.6);
+}
+
+.room-header-button {
+    color: rgba(247, 243, 235, 0.82);
+    font-size: 0.72rem;
+}
+
+.room-leave-button {
+    color: #ffc0b5;
+}
+
+.stage-label {
+    font-size: 0.66rem;
+}
+
+.stage-subtitle {
+    color: rgba(247, 243, 235, 0.56);
+    font-size: 0.66rem;
+}
+
+.stage-grid-button {
+    color: rgba(247, 243, 235, 0.82);
+    border-color: rgba(247, 243, 235, 0.15);
+}
+
+.people-view {
+    position: relative;
+}
+
+.people-view::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: 50%;
+    left: 50%;
+    width: min(52rem, 72%);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(205, 242, 124, 0.045) 0%, rgba(205, 242, 124, 0.015) 42%, transparent 68%);
+    box-shadow:
+        0 0 0 1px rgba(205, 242, 124, 0.035),
+        0 0 0 7rem rgba(205, 242, 124, 0.012);
+    pointer-events: none;
+}
+
+.people-view > * {
+    position: relative;
+    z-index: 1;
+}
+
+.person-card {
+    background:
+        linear-gradient(160deg, rgba(255, 255, 255, 0.05), transparent 55%),
+        rgba(23, 47, 39, 0.86);
+}
+
+.person-card.is-self {
+    border-color: rgba(205, 242, 124, 0.2);
+}
+
+.person-copy h2 {
+    font-size: 0.94rem;
+}
+
+.person-you {
+    color: rgba(247, 243, 235, 0.62);
+}
+
+.person-status {
+    color: rgba(247, 243, 235, 0.53);
+    font-size: 0.65rem;
+}
+
+.invite-card {
+    border-color: rgba(205, 242, 124, 0.27);
+    background:
+        radial-gradient(circle at 100% 0, rgba(205, 242, 124, 0.11), transparent 42%),
+        rgba(205, 242, 124, 0.045);
+}
+
+.invite-card p {
+    color: rgba(247, 243, 235, 0.56);
+    font-size: 0.7rem;
+}
+
+.dock {
+    background: rgba(4, 14, 10, 0.84);
+    border-color: rgba(247, 243, 235, 0.11);
+}
+
+.dock-status {
+    color: rgba(247, 243, 235, 0.54);
+}
+
+.dock-control {
+    color: rgba(247, 243, 235, 0.8);
+}
+
+.dock-control-label {
+    font-size: 0.67rem;
+}
+
+.dock-control:disabled {
+    opacity: 0.58;
+}
+
+.panel-tabs > button[role="tab"] {
+    color: rgba(247, 243, 235, 0.56);
+    font-size: 0.76rem;
+}
+
+.tab-count {
+    color: rgba(247, 243, 235, 0.7);
+}
+
+.focus-rail-hint {
+    color: rgba(247, 243, 235, 0.47);
+}
+
+@media (max-width: 700px) {
+    .person-status {
+        font-size: 0.6rem;
+    }
+
+    .people-view::before {
+        width: 90%;
+    }
+
+    .people-count-1,
+    .people-count-2,
+    .people-count-3 {
+        align-content: center;
+    }
+
+    .room-panel {
+        background: var(--forest-2);
+    }
+
+    .room-header-button,
+    .room-leave-button {
+        width: 2.35rem;
+        height: 2.35rem;
+        min-height: 2.35rem;
+    }
+
+    .dock-control-icon {
+        width: 2.4rem;
+        height: 2.4rem;
+    }
+
+    .dock-leave {
+        width: 2.4rem;
+        height: 2.4rem;
+        min-height: 2.4rem;
+    }
+}
+

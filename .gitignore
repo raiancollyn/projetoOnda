@@ -11,3 +11,4 @@ Data/
 deploy/.env
 node_modules/
 .lighthouseci/
+.lighthouseci-mobile/

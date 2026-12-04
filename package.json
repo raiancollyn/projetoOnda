@@ -5,6 +5,7 @@
   "description": "Auditoria Lighthouse do app Onda",
   "scripts": {
     "lighthouse": "lhci autorun",
+    "lighthouse:mobile": "lhci autorun --config=.lighthouserc.mobile.json",
     "lighthouse:collect": "lhci collect",
     "lighthouse:assert": "lhci assert"
   },

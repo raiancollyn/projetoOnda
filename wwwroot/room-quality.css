@@ -1,0 +1,229 @@
+/* ---------- Qualidade: abas e limites ---------- */
+
+.quality-tabs {
+    display: flex;
+    gap: 0.35rem;
+    padding: 0.22rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(20, 35, 31, 0.05);
+}
+
+.quality-tabs button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex: 1;
+    padding: 0.5rem 0.7rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 0.73rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.quality-tabs button.is-active {
+    background: var(--ink);
+    color: var(--cream);
+    box-shadow: 0 0.25rem 0.8rem rgba(20, 35, 31, 0.16);
+}
+
+.quality-capability-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: rgba(205, 242, 124, 0.1);
+    color: var(--ink-soft);
+    font-size: 0.66rem;
+    line-height: 1.45;
+}
+
+.quality-capability-note .onda-icon {
+    flex: 0 0 auto;
+    color: var(--ink);
+}
+
+.quality-camera-mode {
+    border-color: var(--line);
+}
+
+.quality-preset:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.quality-preset:disabled small::after {
+    content: " · acima do limite";
+}
+
+.audio-route-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.audio-route-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.28);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.audio-route-option:hover {
+    border-color: var(--line-strong);
+}
+
+.audio-route-option.is-selected {
+    border-color: var(--lime);
+    background: rgba(205, 242, 124, 0.2);
+}
+
+.audio-route-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: rgba(205, 242, 124, 0.2);
+    color: var(--ink);
+    flex: 0 0 auto;
+}
+
+.audio-route-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.audio-route-copy strong {
+    font-size: 0.92rem;
+}
+
+.audio-route-copy small {
+    color: var(--ink-muted);
+    font-size: 0.74rem;
+}
+
+.audio-route-check {
+    margin-left: auto;
+    color: var(--ink);
+}
+
+.audio-route-loading {
+    margin: 0;
+    padding: 18px 8px;
+    color: var(--ink-muted);
+    text-align: center;
+}
+
+html[data-theme="dark"] .audio-route-option {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="dark"] .audio-route-option.is-selected {
+    border-color: var(--lime);
+    background: rgba(205, 242, 124, 0.12);
+}
+
+html[data-theme="dark"] .audio-route-icon {
+    background: rgba(205, 242, 124, 0.1);
+    color: var(--lime);
+}
+
+html[data-theme="dark"] .audio-route-check {
+    color: var(--lime);
+}
+
+.audio-route-list {
+    margin-bottom: 16px;
+}
+
+.audio-route-list + .quality-note {
+    margin-top: 0;
+}
+
+.audio-settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.audio-settings-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.audio-settings-heading > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.audio-settings-heading strong {
+    font-size: 0.9rem;
+}
+
+.audio-settings-heading small {
+    color: var(--ink-muted);
+    font-size: 0.7rem;
+}
+
+.audio-settings-section .audio-route-icon {
+    width: 34px;
+    height: 34px;
+}
+
+.audio-select {
+    width: 100%;
+}
+
+.audio-volume-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-soft);
+}
+
+.audio-volume-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--lime);
+}
+
+.audio-volume-row span {
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.room-exit-copy {
+    margin: 0 0 1.1rem;
+    color: var(--ink-soft);
+    font-size: 0.84rem;
+    line-height: 1.55;
+}
+
+.audio-volume-row + .quality-note,
+.audio-settings-section + .quality-note {
+    margin-top: 1.15rem;
+}
+
