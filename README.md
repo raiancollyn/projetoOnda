@@ -117,11 +117,20 @@ Também é possível escolher codec e prioridade de conteúdo. Observações:
 
 ## Testes
 
-Os testes ficam em `Onda.Tests` (xUnit) e cobrem o `RoomService` e a camada HTTP.
+Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 
 ```powershell
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
+
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real, cria uma sala, envia uma mensagem no chat e sai:
+
+```powershell
+dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
+```
+
+O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário.
 
 O que já está coberto:
 

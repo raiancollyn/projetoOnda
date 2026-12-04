@@ -28,3 +28,9 @@ jobs:
 
       - name: Rodar testes
         run: dotnet test Onda.Tests/Onda.Tests.csproj --nologo
+
+      - name: Compilar testes E2E
+        run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
+
+      - name: Rodar smoke test E2E
+        run: dotnet test Onda.E2E/Onda.E2E.csproj -c Debug --no-build --nologo
