@@ -20,6 +20,101 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         await page.GotoAsync(app.BaseUrl);
         await CreateRoomAsync(page, "Sala E2E", password: null);
         await WaitForRoomAsync(page);
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            var ready = await page.EvaluateAsync<bool>(@"async () => {
+                const url = performance.getEntriesByType('resource')
+                    .map((entry) => entry.name)
+                    .find((name) => /\/js\/webrtc\.[^/]+\.js$/.test(name));
+                const module = await import(url || '/js/webrtc.js');
+                return module.getDiagnostics().initialized === true;
+            }");
+            if (ready)
+            {
+                break;
+            }
+
+            if (attempt == 39)
+            {
+                var body = await page.Locator("body").InnerTextAsync();
+                var resources = await page.EvaluateAsync<string[]>(
+                    "() => performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('webrtc'))");
+                var manual = await page.EvaluateAsync<string>(@"async () => {
+                    const url = performance.getEntriesByType('resource')
+                        .map((entry) => entry.name)
+                        .find((name) => /\/js\/webrtc\.[^/]+\.js$/.test(name));
+                    const module = await import(url || '/js/webrtc.js');
+                    try {
+                        module.initialize({ invokeMethodAsync: () => Promise.resolve() }, 'debug-room', 'debug-guest', {});
+                        return 'manual-ok:' + module.getDiagnostics().initialized;
+                    } catch (error) {
+                        return 'manual-error:' + (error && (error.stack || error.message || String(error)));
+                    }
+                }");
+                var banner = await page.Locator(".stage-banner-error").AllInnerTextsAsync();
+                throw new InvalidOperationException(
+                    $"mesh não inicializou. url={page.Url} resources=[{string.Join(" | ", resources)}] " +
+                    $"banner=[{string.Join(" | ", banner)}] manual=[{manual}] " +
+                    $"pageErrors=[{string.Join(" | ", pageErrors)}] " +
+                    $"consoleErrors=[{string.Join(" | ", consoleErrors)}] " +
+                    $"body={body[..Math.Min(400, body.Length)]}");
+            }
+
+            await Task.Delay(250);
+        }
+
+        var meshExports = await page.EvaluateAsync<string[]>(@"async () => {
+            const url = performance.getEntriesByType('resource')
+                .map((entry) => entry.name)
+                .find((name) => /\/js\/webrtc\.[^/]+\.js$/.test(name));
+            const module = await import(url || '/js/webrtc.js');
+            return Object.keys(module).sort();
+        }");
+        foreach (var expected in new[]
+                 {
+                     "initialize", "disposeRoom", "toggleMicrophone", "toggleCamera",
+                     "switchCamera", "getCameraOptions", "setCameraTorch",
+                     "toggleScreenShare", "switchScreenSource", "setScreenAudioEnabled",
+                     "getCameraCapabilities", "getScreenCapabilities",
+                     "setCameraQuality", "setScreenQuality", "connectPeer", "receiveSignal",
+                     "disconnectPeer", "setPeerVolume", "resumeAudioPlayback",
+                     "syncMediaElements", "getDiagnostics"
+                 })
+        {
+            Assert.Contains(expected, meshExports);
+        }
+
+        var meshState = await page.EvaluateAsync<string>(@"async () => {
+            const url = performance.getEntriesByType('resource')
+                .map((entry) => entry.name)
+                .find((name) => /\/js\/webrtc\.[^/]+\.js$/.test(name));
+            const module = await import(url || '/js/webrtc.js');
+            const options = await module.getCameraOptions();
+            const cameraCaps = module.getCameraCapabilities();
+            const screenCaps = module.getScreenCapabilities();
+            module.setPeerVolume('missing-peer', 'voice', 0.4);
+            module.syncMediaElements();
+            const qualityApplied = await module.setScreenQuality({
+                preset: 'balanced', height: 1080, width: 1920,
+                frameRate: 30, bitrateKbps: 5000, codec: 'auto', contentMode: 'detail'
+            });
+            const diagnostics = module.getDiagnostics();
+            return JSON.stringify({
+                initialized: diagnostics.initialized,
+                provider: diagnostics.provider,
+                hasLocal: Boolean(diagnostics.local),
+                hasMicState: typeof diagnostics.local?.hasMic === 'boolean',
+                cameraDevices: Array.isArray(options.devices),
+                cameraCaps: Boolean(cameraCaps) && typeof cameraCaps === 'object',
+                screenCaps: Boolean(screenCaps) && typeof screenCaps === 'object',
+                qualityApplied: Boolean(qualityApplied)
+            });
+        }");
+        Assert.Contains("\"initialized\":true", meshState, StringComparison.Ordinal);
+        Assert.Contains("\"provider\":\"mesh\"", meshState, StringComparison.Ordinal);
+        Assert.Contains("\"hasLocal\":true", meshState, StringComparison.Ordinal);
+        Assert.Contains("\"hasMicState\":true", meshState, StringComparison.Ordinal);
+        Assert.Contains("\"cameraDevices\":true", meshState, StringComparison.Ordinal);
 
         await OpenChatAsync(page);
         await SendChatAsync(page, "Mensagem do teste E2E");

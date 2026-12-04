@@ -253,7 +253,12 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Components/Pages/Home.razor` | Landing page, criação e listagem de salas |
 | `Components/Pages/Room.razor` + `Room.razor.*.cs` | Composição da sala e partials de ciclo de vida, mídia, presença, chat, moderação e diálogos |
 | `Components/Shared/Room*.razor` | Header, palco, dock, chat, pessoas, gate e diálogos da sala |
-| `wwwroot/js/webrtc.js` | Mesh P2P, sinalização e ajustes de encoding |
+| `wwwroot/js/webrtc.js` | Fachada pública do mesh; preserva os exports usados por `Room.razor` |
+| `wwwroot/js/webrtc-shared.js` | Estado mutável, áudio base, notificações e utilitários do mesh |
+| `wwwroot/js/webrtc-quality.js` | Normalização e aplicação de qualidade, codec e capabilities |
+| `wwwroot/js/webrtc-media.js` | Microfone, câmera, tela e tracks locais |
+| `wwwroot/js/webrtc-peers.js` | Peers, sinalização, áudio remoto, volume e diagnóstico |
+| `wwwroot/js/webrtc-lifecycle.js` | `initialize`/`dispose`, heartbeat e ciclo da página |
 | `wwwroot/js/livekit-room.js` | Integração com LiveKit SFU |
 | `wwwroot/js/site.js` | Núcleo do cliente: tema, boot, helpers, qualidade, PWA, media fit e fachada `window.onda` |
 | `wwwroot/js/site-native.js` | Ponte com o plugin nativo (mic, câmera, tela, áudio e exit guard) |
@@ -272,6 +277,8 @@ O `RoomLifecycleService` é o dono do lock que protege o dicionário de salas e 
 O `ChatStore` continua sendo o ponto único de injeção para persistência. Internamente ele apenas delega: `SqliteDatabase` cuida do arquivo/esquema/backup, e `RoomStore`, `ChatMessageStore`, `RoomAccessStore`, `RoomBanStore` e `GuestIdentityRepository` cuidam de uma tabela ou grupo coeso de tabelas. Nenhum serviço de sala fala SQL diretamente.
 
 O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
+
+No mesh, `webrtc.js` é apenas a fachada que reexporta `webrtc-lifecycle.js`, `webrtc-media.js`, `webrtc-quality.js` e `webrtc-peers.js`; eles compartilham o estado mutável de `webrtc-shared.js`. O E2E de sala importa a versão fingerprinted do módulo e valida `initialize`, `getDiagnostics`, peers, qualidade e o contrato de exports.
 
 ## Deploy com Docker
 
