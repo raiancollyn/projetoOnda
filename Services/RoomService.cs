@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Onda.Models;
 
 namespace Onda.Services;
@@ -15,9 +15,6 @@ public sealed partial class RoomService
     public const int MaxChatMessages = 120;
     public const int MaxStoredMessages = 2000;
     public const int MaxRooms = 500;
-    private const int PasswordHashIterations = 120_000;
-    private const int PasswordSaltBytes = 16;
-    private const int PasswordHashBytes = 32;
     private const int MaxSignalPayloadLength = 262_144;
 
     /// <summary>
@@ -38,9 +35,7 @@ public sealed partial class RoomService
     /// Senha lembrada por este tempo. Depois disso o convidado precisa digitar
     /// de novo, o que também mantém a tabela de autorizações pequena.
     /// </summary>
-    public static readonly TimeSpan RoomAccessLifetime = TimeSpan.FromDays(30);
-
-    private static readonly TimeSpan RoomAccessPruneInterval = TimeSpan.FromHours(6);
+    public static TimeSpan RoomAccessLifetime => RoomPasswordService.RoomAccessLifetime;
 
     // The native service owns audio/video independently of the suspended WebView.
     // Keep a long lease so delayed HTTP heartbeats do not remove a live call.
@@ -59,38 +54,35 @@ public sealed partial class RoomService
 
     private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
     private const int MaxHandoffTokens = 500;
-    private const int PasswordAttemptThreshold = 5;
     private const int ChatWindowSeconds = 10;
     private const int ChatWindowLimit = 12;
 
-    private static readonly TimeSpan PasswordAttemptWindow = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan PasswordLockoutBase = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan PasswordLockoutMax = TimeSpan.FromMinutes(15);
-
     private readonly object _sync = new();
-    private readonly SemaphoreSlim _passwordSlots = new(4, 4);
-    private DateTimeOffset _lastRoomAccessPrune;
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HandoffState> _handoffs = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PasswordAttemptState> _passwordAttempts =
-        new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, ModerationNoticeView>> _notices =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
     private readonly ILogger<RoomService> _logger;
     private readonly MediaOptions _media;
     private readonly ChatStore _chatStore;
+    private readonly RoomPasswordService _passwords;
 
     public RoomService(
         TimeProvider time,
         ILogger<RoomService> logger,
         MediaOptions media,
-        ChatStore chatStore)
+        ChatStore chatStore,
+        RoomPasswordService? passwords = null)
     {
         _time = time;
         _logger = logger;
         _media = media;
         _chatStore = chatStore;
+        _passwords = passwords ?? new RoomPasswordService(
+            chatStore,
+            time,
+            NullLogger<RoomPasswordService>.Instance);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;

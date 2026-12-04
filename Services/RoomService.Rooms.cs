@@ -120,8 +120,8 @@ public sealed partial class RoomService
                 return new CreateRoomResult(false, null, passwordError);
             }
 
-            passwordSalt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(PasswordSaltBytes));
-            passwordHash = HashPassword(normalizedPassword, passwordSalt);
+            passwordSalt = _passwords.CreateSalt();
+            passwordHash = _passwords.HashPassword(normalizedPassword, passwordSalt);
         }
 
         var now = _time.GetUtcNow();

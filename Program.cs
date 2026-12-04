@@ -27,6 +27,7 @@ builder.Services.AddSingleton<LiveKitTokenService>();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RoomPasswordService>();
 builder.Services.AddSingleton<RoomService>();
 builder.Services.AddSingleton<GuestIdentityStore>();
 builder.Services.AddSingleton<PresenceRateLimiter>();

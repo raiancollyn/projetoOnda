@@ -6,16 +6,6 @@ namespace Onda.Services;
 
 public sealed partial class RoomService
 {
-    private sealed record PasswordSnapshot(string Salt, string Hash, bool Verified);
-
-
-    private sealed class PasswordAttemptState    {
-        public int Failures { get; set; }
-        public DateTimeOffset LastFailureAt { get; set; }
-        public DateTimeOffset? LockedUntil { get; set; }
-    }
-
-
     private sealed class HandoffState
     {
         public required string RoomId { get; init; }

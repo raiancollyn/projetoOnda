@@ -398,16 +398,7 @@ public sealed partial class RoomService
                 lobbyChanged = true;
             }
 
-            var attemptCutoff = now - PasswordAttemptWindow;
-            foreach (var staleCode in _passwordAttempts
-                .Where(pair =>
-                    pair.Value.LastFailureAt < attemptCutoff &&
-                    (pair.Value.LockedUntil is null || pair.Value.LockedUntil <= now))
-                .Select(pair => pair.Key)
-                .ToArray())
-            {
-                _passwordAttempts.Remove(staleCode);
-            }
+            _passwords.PruneFailures(now);
         }
 
         foreach (var roomId in changedRooms)
