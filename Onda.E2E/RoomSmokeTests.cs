@@ -90,7 +90,7 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
     }
 
     [Fact]
-    public async Task SharedIp_MultipleParticipants_JoinChatAndLeave()
+    public async Task SharedIp_MultipleParticipants_JoinAndChat()
     {
         const int guestCount = 4;
         const string messagePrefix = "mensagem do participante";

@@ -553,6 +553,12 @@ public partial class Room
         try
         {
             StopServerPresenceLoop();
+
+            // Remove a presença no servidor antes da limpeza de mídia: uma falha
+            // ao descartar tracks/JS não pode deixar o participante "fantasma".
+            Rooms.LeaveRoom(Code, Guest.Id, closeIfEmpty: true);
+            _joined = false;
+
             await DisableRoomExitGuardAsync();
             await ReleaseWakeLockAsync();
             await StopPresenceHeartbeatAsync();
@@ -569,9 +575,6 @@ public partial class Room
                     // Navigation can continue even if the media cleanup failed.
                 }
             }
-
-            Rooms.LeaveRoom(Code, Guest.Id, closeIfEmpty: true);
-            _joined = false;
         }
         finally
         {
