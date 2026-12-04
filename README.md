@@ -171,13 +171,14 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `Services/RoomService.cs` | Salas, senhas, presença, chat e sinalização mesh |
+| `Services/RoomService.cs` + `RoomService.*.cs` | Salas, senhas, presença, chat, moderação, handoff e sinalização em partials |
 | `Services/ChatStore.cs` | Persistência SQLite de salas e mensagens; limpeza ao esvaziar |
 | `Models/StorageOptions.cs` | Caminho configurável do banco |
 | `Services/LiveKitTokenService.cs` | JWT de entrada no LiveKit, assinado com HMAC-SHA256 |
 | `Models/MediaOptions.cs` | Provider, capacidade, ICE/TURN e preferências de qualidade |
 | `Components/Pages/Home.razor` | Landing page, criação e listagem de salas |
-| `Components/Pages/Room.razor` | Gate, palco, chat, volume, qualidade e controles |
+| `Components/Pages/Room.razor` + `Room.razor.*.cs` | Composição da sala e partials de ciclo de vida, mídia, presença, chat, moderação e diálogos |
+| `Components/Shared/Room*.razor` | Header, palco, dock, chat, pessoas, gate e diálogos da sala |
 | `wwwroot/js/webrtc.js` | Mesh P2P, sinalização e ajustes de encoding |
 | `wwwroot/js/livekit-room.js` | Integração com LiveKit SFU |
 | `wwwroot/app.css` | Design system e responsividade |
