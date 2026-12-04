@@ -30,6 +30,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RoomPasswordService>();
 builder.Services.AddSingleton<RoomHandoffService>();
 builder.Services.AddSingleton<RoomPresenceService>();
+builder.Services.AddSingleton<RoomChatService>();
 builder.Services.AddSingleton<RoomService>();
 builder.Services.AddSingleton<GuestIdentityStore>();
 builder.Services.AddSingleton<PresenceRateLimiter>();

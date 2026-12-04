@@ -175,6 +175,7 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Services/RoomPasswordService.cs` | Hash, verificação, memória de senha e bloqueio progressivo por sala |
 | `Services/RoomHandoffService.cs` | Tokens de uso único que transferem a sessão para o app desktop |
 | `Services/RoomPresenceService.cs` | Regras de heartbeat, mídia, fala, tokens e detecção de presença fantasma |
+| `Services/RoomChatService.cs` | Envio, limites, mensagens de sistema e leitura do chat |
 | `Services/ChatStore.cs` | Persistência SQLite de salas e mensagens; limpeza ao esvaziar |
 | `Models/StorageOptions.cs` | Caminho configurável do banco |
 | `Services/LiveKitTokenService.cs` | JWT de entrada no LiveKit, assinado com HMAC-SHA256 |

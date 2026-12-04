@@ -12,8 +12,8 @@ namespace Onda.Services;
 /// </summary>
 public sealed partial class RoomService
 {
-    public const int MaxChatMessages = 120;
-    public const int MaxStoredMessages = 2000;
+    public const int MaxChatMessages = RoomChatService.MaxChatMessages;
+    public const int MaxStoredMessages = RoomChatService.MaxStoredMessages;
     public const int MaxRooms = 500;
     private const int MaxSignalPayloadLength = 262_144;
 
@@ -53,8 +53,6 @@ public sealed partial class RoomService
     public static TimeSpan HandoffLifetime => RoomHandoffService.Lifetime;
 
     private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-    private const int ChatWindowSeconds = 10;
-    private const int ChatWindowLimit = 12;
 
     private readonly object _sync = new();
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +65,7 @@ public sealed partial class RoomService
     private readonly RoomPasswordService _passwords;
     private readonly RoomHandoffService _handoffs;
     private readonly RoomPresenceService _presence;
+    private readonly RoomChatService _chat;
 
     public RoomService(
         TimeProvider time,
@@ -75,7 +74,8 @@ public sealed partial class RoomService
         ChatStore chatStore,
         RoomPasswordService? passwords = null,
         RoomHandoffService? handoffs = null,
-        RoomPresenceService? presence = null)
+        RoomPresenceService? presence = null,
+        RoomChatService? chat = null)
     {
         _time = time;
         _logger = logger;
@@ -87,6 +87,10 @@ public sealed partial class RoomService
             NullLogger<RoomPasswordService>.Instance);
         _handoffs = handoffs ?? new RoomHandoffService(time);
         _presence = presence ?? new RoomPresenceService(time);
+        _chat = chat ?? new RoomChatService(
+            chatStore,
+            time,
+            NullLogger<RoomChatService>.Instance);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;
