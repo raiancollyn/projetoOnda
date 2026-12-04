@@ -361,7 +361,18 @@ var staticContentTypes = new FileExtensionContentTypeProvider();
 staticContentTypes.Mappings[".webmanifest"] = "application/manifest+json";
 app.UseStaticFiles(new StaticFileOptions
 {
-    ContentTypeProvider = staticContentTypes
+    ContentTypeProvider = staticContentTypes,
+    OnPrepareResponse = context =>
+    {
+        // Arquivos com fingerprint (app.<hash>.css, site.<hash>.js) podem ser
+        // cacheados por um ano; os demais mantêm uma janela curta.
+        var path = context.Context.Request.Path.Value ?? string.Empty;
+        var fileName = Path.GetFileName(path);
+        var fingerprinted = fileName.Count(character => character == '.') >= 2;
+        context.Context.Response.Headers.CacheControl = fingerprinted
+            ? "public,max-age=31536000,immutable"
+            : "public,max-age=3600";
+    }
 });
 app.MapPresenceEndpoints(requirePresenceToken);
 app.MapGet("/health", (ChatStore chatStore) =>
