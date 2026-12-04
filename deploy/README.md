@@ -172,8 +172,10 @@ Storage__BackupDirectory=         # vazio = <pasta do banco>/backups
 
 Para restaurar, pare o app, copie a cópia desejada sobre `/data/onda.db` (remova
 os arquivos `onda.db-wal` e `onda.db-shm` antigos) e suba de novo. Os backups
-ficam no mesmo volume `onda_data`; para protegê-los contra a perda da VPS,
-copie-os periodicamente para outro lugar.
+ficam no mesmo volume `onda_data`; para protegê-los contra a perda da VPS, use
+[`backup-offsite.sh`](backup-offsite.sh) com `rclone` para outro host, S3 ou
+Google Drive. O passo a passo do Pterodactyl está em
+[`pterodactyl/README.md`](pterodactyl/README.md#backup-offsite-no-google-drive).
 
 ## Configuração por ambiente
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=Onda - sincroniza backups do SQLite com o Google Drive
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=ONDA_BACKUP_REMOTE=gdrive:onda-backups
+ExecStart=/usr/local/bin/onda-backup-offsite.sh

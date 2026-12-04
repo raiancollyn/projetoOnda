@@ -136,6 +136,58 @@ O app grava metadados e chat em `DATABASE_PATH` enquanto a sala tem usuários. A
 
 O banco é limpo também quando o processo inicia: depois de um restart, as antigas sessões de navegador não existem mais, então não há usuários reais nas salas.
 
+### Backup offsite no Google Drive
+
+O app grava uma cópia local do SQLite a cada 24 h em `data/backups` (retenção padrão: 7). Para tirar essas cópias da VPS, use `rclone` com um remote do Google Drive.
+
+Na VPS, como root:
+
+```bash
+curl https://rclone.org/install.sh | sudo bash
+sudo rclone config
+```
+
+Crie um remote chamado `gdrive`, escolha o storage `drive`, deixe `client_id`/`client_secret` vazios e use o escopo de acesso total. Em uma VPS sem navegador, responda `n` para auto config, abra a URL exibida no seu computador, autorize e cole o código de volta no terminal.
+
+Teste e crie a pasta:
+
+```bash
+sudo rclone lsd gdrive:
+sudo rclone mkdir gdrive:onda-backups
+```
+
+Instale o script e o timer:
+
+```bash
+sudo install -m 755 deploy/backup-offsite.sh /usr/local/bin/onda-backup-offsite.sh
+sudo install -m 644 deploy/systemd/onda-backup.service /etc/systemd/system/
+sudo install -m 644 deploy/systemd/onda-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now onda-backup.timer
+```
+
+Teste uma sincronização manual:
+
+```bash
+sudo ONDA_BACKUP_DIR=/var/lib/pterodactyl/volumes/<uuid>/data/backups \
+  ONDA_BACKUP_REMOTE=gdrive:onda-backups \
+  /usr/local/bin/onda-backup-offsite.sh
+```
+
+O script autodetecta a pasta se `ONDA_BACKUP_DIR` não for informado. Ele faz `rclone sync`, então o destino espelha as cópias locais atuais.
+
+Para conferir:
+
+```bash
+sudo rclone ls gdrive:onda-backups
+sudo systemctl list-timers onda-backup.timer
+sudo journalctl -u onda-backup.service -n 50
+```
+
+Para restaurar, baixe uma cópia e siga o procedimento normal: pare o servidor no painel, remova `onda.db-wal`/`onda.db-shm`, copie o arquivo para `data/onda.db` e inicie de novo.
+
+O backup contém metadados, chat e hashes de senha. Se quiser criptografar antes de enviar, crie um remote `crypt` sobre o `gdrive` e use, por exemplo, `ONDA_BACKUP_REMOTE=gdrive-crypt:onda-backups`.
+
 ## Egg do LiveKit
 
 ### Alocações
