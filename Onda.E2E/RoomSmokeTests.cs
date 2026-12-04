@@ -303,6 +303,101 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.Empty(guestConsoleErrors);
     }
 
+    [Fact]
+    public async Task GuestReconnectsAfterOffline()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala reconexão E2E", password: null);
+        await WaitForRoomAsync(host);
+
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+        var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+        if (await guest.Locator(".gate-submit").IsVisibleAsync())
+        {
+            await guest.Locator(".gate-submit").ClickAsync();
+        }
+
+        await WaitForRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        await guest.Context.SetOfflineAsync(true);
+        await Task.Delay(1500);
+        await guest.Context.SetOfflineAsync(false);
+
+        await guest.WaitForFunctionAsync(
+            "() => !document.querySelector('#components-reconnect-modal')?.open",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
+        await WaitForRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        Assert.Empty(hostErrors);
+        Assert.Empty(guestErrors);
+    }
+
+    [Fact]
+    public async Task OwnerCanKickGuest()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var hostErrors = new List<string>();
+        var hostConsoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, hostErrors, hostConsoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala moderação E2E", password: null);
+        await WaitForRoomAsync(host);
+
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+        var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+        if (await guest.Locator(".gate-submit").IsVisibleAsync())
+        {
+            await guest.Locator(".gate-submit").ClickAsync();
+        }
+
+        await WaitForRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        await host.Locator(".people-admin-action").First.ClickAsync();
+        var adminDialog = host.Locator(".modal-card");
+        await adminDialog.WaitForAsync();
+        await adminDialog.GetByRole(AriaRole.Button, new() { Name = "Expulsar" }).ClickAsync();
+
+        var notice = guest.GetByRole(AriaRole.Button, new() { Name = "Voltar ao início" });
+        await notice.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+        await notice.ClickAsync();
+        await guest.WaitForURLAsync($"{new Uri(app.BaseUrl).GetLeftPart(UriPartial.Authority)}/", new() { Timeout = 20_000 });
+
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 1);
+
+        Assert.Empty(hostErrors);
+        Assert.Empty(guestErrors);
+        Assert.Empty(hostConsoleErrors);
+        Assert.Empty(guestConsoleErrors);
+    }
+
     private static async Task<IPage> NewParticipantAsync(
         IBrowser browser,
         ICollection<string> pageErrors,

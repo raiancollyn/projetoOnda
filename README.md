@@ -123,14 +123,16 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre seis cenários:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre oito cenários:
 
 - criar uma sala aberta, enviar uma mensagem no chat e sair;
 - criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante;
 - errar a senha, ver o erro do gate e entrar em seguida com a senha correta;
 - cinco clientes no mesmo IP/NAT, com entrada, presença e chat entre todos;
 - contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro;
-- provider LiveKit real: inicialização, room conectada, microfone, câmera, segundo participante e chat.
+- provider LiveKit real: inicialização, room conectada, microfone, câmera, segundo participante e chat;
+- moderação: o dono expulsa o convidado e a presença some;
+- reconexão: o convidado fica offline, volta e a sala/presença são restauradas.
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
