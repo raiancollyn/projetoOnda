@@ -52,7 +52,8 @@ public sealed partial class RoomService
     /// <summary>Short-lived, one-time token used to move a guest identity to the desktop app.</summary>
     public static TimeSpan HandoffLifetime => RoomHandoffService.Lifetime;
 
-    private readonly object _sync = new();
+    // O lifecycle é o dono do lock; os partials da fachada usam o mesmo objeto.
+    private object _sync => _lifecycle.SyncRoot;
     private readonly TimeProvider _time;
     private readonly ILogger<RoomService> _logger;
     private readonly MediaOptions _media;

@@ -17,8 +17,10 @@ internal sealed record LifecycleOutcome(
 
 /// <summary>
 /// Núcleo de salas: carregamento, criação, entrada, saída, renomeação,
-/// snapshots e persistência. O RoomService mantém o lock global e os eventos;
-/// este serviço opera sobre o RoomState compartilhado.
+/// snapshots e persistência. Este serviço é o dono do lock que protege o
+/// dicionário de salas e o RoomState compartilhado: o chamador deve segurar
+/// <see cref="SyncRoot"/> ao usar os membros internos. O RoomService usa esse
+/// mesmo lock e continua responsável pelos eventos públicos.
 /// </summary>
 public sealed class RoomLifecycleService
 {
@@ -26,7 +28,7 @@ public sealed class RoomLifecycleService
     private static readonly TimeSpan EmptyRoomGrace = TimeSpan.FromMinutes(30);
     private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
 
-    private readonly object _sync = new();
+    internal object SyncRoot { get; } = new();
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
     private readonly ChatStore _chatStore;
     private readonly RoomPasswordService _passwords;

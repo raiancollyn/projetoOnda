@@ -191,6 +191,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `deploy/` | Compose, Caddy, Coturn, Caddyfile e eggs Pterodactyl |
 | `deploy/livekit/` | LiveKit standalone em container |
 
+O `RoomLifecycleService` é o dono do lock que protege o dicionário de salas e o `RoomState` compartilhado. O `RoomService` usa o mesmo lock nas fachadas de presença, chat e moderação; nenhum serviço deve acessar o estado das salas sem ele.
+
 ## Deploy com Docker
 
 Consulte o guia completo em **[`deploy/README.md`](deploy/README.md)**.
