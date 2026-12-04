@@ -50,16 +50,14 @@ public sealed partial class RoomService
     public static readonly TimeSpan EmptyRoomGrace = TimeSpan.FromMinutes(30);
 
     /// <summary>Short-lived, one-time token used to move a guest identity to the desktop app.</summary>
-    public static readonly TimeSpan HandoffLifetime = TimeSpan.FromMinutes(5);
+    public static TimeSpan HandoffLifetime => RoomHandoffService.Lifetime;
 
     private const string RoomCodeAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-    private const int MaxHandoffTokens = 500;
     private const int ChatWindowSeconds = 10;
     private const int ChatWindowLimit = 12;
 
     private readonly object _sync = new();
     private readonly Dictionary<string, RoomState> _rooms = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, HandoffState> _handoffs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, ModerationNoticeView>> _notices =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider _time;
@@ -67,13 +65,15 @@ public sealed partial class RoomService
     private readonly MediaOptions _media;
     private readonly ChatStore _chatStore;
     private readonly RoomPasswordService _passwords;
+    private readonly RoomHandoffService _handoffs;
 
     public RoomService(
         TimeProvider time,
         ILogger<RoomService> logger,
         MediaOptions media,
         ChatStore chatStore,
-        RoomPasswordService? passwords = null)
+        RoomPasswordService? passwords = null,
+        RoomHandoffService? handoffs = null)
     {
         _time = time;
         _logger = logger;
@@ -83,6 +83,7 @@ public sealed partial class RoomService
             chatStore,
             time,
             NullLogger<RoomPasswordService>.Instance);
+        _handoffs = handoffs ?? new RoomHandoffService(time);
     }
 
     public int MaxParticipantsPerRoom => _media.EffectiveMaxParticipants;

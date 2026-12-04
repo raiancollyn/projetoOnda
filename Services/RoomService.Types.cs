@@ -6,16 +6,6 @@ namespace Onda.Services;
 
 public sealed partial class RoomService
 {
-    private sealed class HandoffState
-    {
-        public required string RoomId { get; init; }
-        public required string GuestId { get; init; }
-        public required string Name { get; init; }
-        public int AvatarTone { get; init; }
-        public DateTimeOffset ExpiresAt { get; init; }
-    }
-
-
     private sealed class RoomState
     {
         public required string Id { get; init; }

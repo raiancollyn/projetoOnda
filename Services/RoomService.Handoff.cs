@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using Microsoft.Extensions.Logging;
 using Onda.Models;
 
 namespace Onda.Services;
@@ -23,11 +21,8 @@ public sealed partial class RoomService
             return new CreateHandoffResult(false, null, "Sala inválida.");
         }
 
-        var now = _time.GetUtcNow();
         lock (_sync)
         {
-            PruneHandoffsLocked(now);
-
             var room = EnsureRoomLocked(code);
             if (room is null)
             {
@@ -39,20 +34,16 @@ public sealed partial class RoomService
                 return new CreateHandoffResult(false, null, "Você não está mais na sala.");
             }
 
-            if (_handoffs.Count >= MaxHandoffTokens)
+            if (!_handoffs.TryCreate(
+                room.Id,
+                guestId,
+                participant.Name,
+                participant.AvatarTone,
+                out var token,
+                out var error))
             {
-                return new CreateHandoffResult(false, null, "Muitas transferências em andamento. Tente novamente.");
+                return new CreateHandoffResult(false, null, error);
             }
-
-            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            _handoffs[token] = new HandoffState
-            {
-                RoomId = room.Id,
-                GuestId = guestId,
-                Name = participant.Name,
-                AvatarTone = participant.AvatarTone,
-                ExpiresAt = now + HandoffLifetime
-            };
 
             return new CreateHandoffResult(true, token, null);
         }
@@ -82,45 +73,33 @@ public sealed partial class RoomService
 
         lock (_sync)
         {
-            PruneHandoffsLocked(now);
-
-            if (!_handoffs.TryGetValue(token, out var handoff))
-            {
-                return new RedeemHandoffResult(false, null, 0, "Este link de transferência expirou ou já foi usado.");
-            }
-
-            if (handoff.ExpiresAt <= now)
-            {
-                _handoffs.Remove(token);
-                return new RedeemHandoffResult(false, null, 0, "Este link de transferência expirou.");
-            }
-
             var room = EnsureRoomLocked(code);
-            if (room is null ||
-                !string.Equals(room.Id, handoff.RoomId, StringComparison.OrdinalIgnoreCase))
+            if (!_handoffs.TryRedeem(token, room?.Id ?? string.Empty, out var ticket, out var error))
             {
-                _handoffs.Remove(token);
+                return new RedeemHandoffResult(false, null, 0, error);
+            }
+
+            if (room is null || ticket is null)
+            {
                 return new RedeemHandoffResult(false, null, 0, "A sala da transferência não existe mais.");
             }
 
-            if (!room.Participants.TryGetValue(handoff.GuestId, out var previous) ||
-                string.Equals(handoff.GuestId, newGuestId, StringComparison.Ordinal))
+            if (!room.Participants.TryGetValue(ticket.GuestId, out _) ||
+                string.Equals(ticket.GuestId, newGuestId, StringComparison.Ordinal))
             {
-                _handoffs.Remove(token);
                 return new RedeemHandoffResult(false, null, 0, "A sessão anterior não está mais disponível.");
             }
 
-            _handoffs.Remove(token);
-            EndVisitLocked(room, handoff.GuestId, now);
-            room.Participants.Remove(handoff.GuestId);
-            room.RevokedGuestIds.Add(handoff.GuestId);
+            EndVisitLocked(room, ticket.GuestId, now);
+            room.Participants.Remove(ticket.GuestId);
+            room.RevokedGuestIds.Add(ticket.GuestId);
             room.HandoffBypassGuestIds.Add(newGuestId);
 
-            if (string.Equals(room.OwnerId, handoff.GuestId, StringComparison.Ordinal))
+            if (string.Equals(room.OwnerId, ticket.GuestId, StringComparison.Ordinal))
             {
                 room.OwnerId = newGuestId;
-                room.OwnerName = previous.Name;
-                PersistOwnerNameLocked(room, previous.Name, now);
+                room.OwnerName = ticket.Name;
+                PersistOwnerNameLocked(room, ticket.Name, now);
             }
 
             if (room.Participants.Count == 0)
@@ -131,7 +110,7 @@ public sealed partial class RoomService
             PersistEmptySinceLocked(room);
             room.LastActivityAt = now;
             changed = true;
-            result = new RedeemHandoffResult(true, previous.Name, previous.AvatarTone, null);
+            result = new RedeemHandoffResult(true, ticket.Name, ticket.AvatarTone, null);
         }
 
         if (changed)
@@ -143,17 +122,4 @@ public sealed partial class RoomService
 
         return result;
     }
-
-
-    private void PruneHandoffsLocked(DateTimeOffset now)
-    {
-        foreach (var expired in _handoffs
-            .Where(pair => pair.Value.ExpiresAt <= now)
-            .Select(pair => pair.Key)
-            .ToArray())
-        {
-            _handoffs.Remove(expired);
-        }
-    }
-
 }
