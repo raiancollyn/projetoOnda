@@ -1,0 +1,44 @@
+name: Cross-browser
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-browser:
+    name: Firefox e WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Playwright 1.55.0
+        run: npm install --no-save --no-package-lock playwright@1.55.0
+
+      - name: Instalar Firefox e WebKit
+        run: npx playwright install --with-deps firefox webkit
+
+      - name: Compilar testes E2E
+        run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
+
+      - name: Rodar cross-browser
+        env:
+          ONDA_E2E_CROSS_BROWSER: "1"
+        run: dotnet test Onda.E2E/Onda.E2E.csproj -c Debug --no-build --nologo
