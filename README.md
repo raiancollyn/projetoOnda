@@ -298,12 +298,17 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `wwwroot/js/webrtc.js` | Fachada pública do mesh; preserva os exports usados por `Room.razor` |
 | `wwwroot/js/webrtc-shared.js` | Estado mutável, áudio base, notificações e utilitários do mesh |
 | `wwwroot/js/webrtc-quality.js` | Normalização e aplicação de qualidade, codec e capabilities |
-| `wwwroot/js/webrtc-media.js` | Microfone, câmera, tela e tracks locais |
+| `wwwroot/js/webrtc-media.js` | Fachada da mídia local do mesh |
+| `wwwroot/js/webrtc-media-core.js` | Placeholders, teardown de câmera/tela e troca de tracks |
+| `wwwroot/js/webrtc-media-audio.js` | Microfone e monitor de fala |
+| `wwwroot/js/webrtc-media-camera.js` | Câmera, troca de dispositivo e lanterna |
+| `wwwroot/js/webrtc-media-screen.js` | Compartilhamento de tela e áudio da tela |
 | `wwwroot/js/webrtc-peers.js` | Peers, sinalização, áudio remoto, volume e diagnóstico |
 | `wwwroot/js/webrtc-lifecycle.js` | `initialize`/`dispose`, heartbeat e ciclo da página |
 | `wwwroot/js/livekit-room.js` | Fachada pública do SFU; preserva os exports usados por `Room.razor` |
 | `wwwroot/js/livekit-shared.js` | Estado mutável, preferências de áudio, notificações e utilitários |
-| `wwwroot/js/livekit-audio.js` | Microfone, RNNoise, volume, dispositivos e fala |
+| `wwwroot/js/livekit-audio.js` | Microfone, volume, dispositivos e fala |
+| `wwwroot/js/livekit-rnnoise.js` | Carregamento do worklet/wasm e ativação do RNNoise |
 | `wwwroot/js/livekit-camera.js` | Câmera e troca de dispositivo |
 | `wwwroot/js/livekit-screen.js` | Compartilhamento de tela e áudio da tela |
 | `wwwroot/js/livekit-peers.js` | Eventos da Room, tracks remotos, PiP, volume e sync |
