@@ -31,14 +31,14 @@ jobs:
 
       - name: Instalar Playwright 1.55.0
         run: |
-          npm install playwright@1.55.0
-          test -f node_modules/playwright/cli.js
+          npm install @playwright/test@1.55.0
+          test -f node_modules/@playwright/test/cli.js
 
       - name: Instalar Firefox e WebKit
-        run: node node_modules/playwright/cli.js install firefox webkit
+        run: node node_modules/@playwright/test/cli.js install firefox webkit
 
       - name: Instalar dependências dos navegadores
-        run: sudo node node_modules/playwright/cli.js install-deps firefox webkit
+        run: sudo node node_modules/@playwright/test/cli.js install-deps firefox webkit
 
       - name: Compilar testes E2E
         run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
