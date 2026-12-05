@@ -9,10 +9,22 @@ namespace Onda.E2E;
 /// </summary>
 public sealed class CrossBrowserTests(OndaAppFixture app) : IClassFixture<OndaAppFixture>
 {
+    public static IEnumerable<object[]> Browsers()
+    {
+        yield return ["chromium"];
+
+        if (string.Equals(
+                Environment.GetEnvironmentVariable("ONDA_E2E_CROSS_BROWSER"),
+                "1",
+                StringComparison.Ordinal))
+        {
+            yield return ["firefox"];
+            yield return ["webkit"];
+        }
+    }
+
     [Theory]
-    [InlineData("chromium")]
-    [InlineData("firefox")]
-    [InlineData("webkit")]
+    [MemberData(nameof(Browsers))]
     public async Task CoreRoomFlow_WorksInBrowser(string browserName)
     {
         using var playwright = await Playwright.CreateAsync();

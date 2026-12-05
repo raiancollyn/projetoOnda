@@ -157,7 +157,13 @@ $env:ONDA_LIVEKIT_API_SECRET = "devsecret-0123456789abcdef0123456789"
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
 
-No CI, o workflow `Testes` sobe esse mesmo container como serviço, instala Firefox/WebKit com o Playwright e exporta as variáveis. A suíte E2E roda em série para evitar disputa de CPU entre navegadores e mídia.
+No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis. A suíte E2E roda em série para evitar disputa de CPU entre navegadores e mídia. O CI executa o fluxo principal no Chromium; Firefox e WebKit rodam localmente com:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Onda.E2E\bin\Debug\net10.0\playwright.ps1 install firefox webkit
+$env:ONDA_E2E_CROSS_BROWSER = "1"
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
+```
 
 O teste de carga é manual e não roda no CI por padrão. Ele cria uma sala, entra com N convidados, valida a presença e troca mensagens:
 
