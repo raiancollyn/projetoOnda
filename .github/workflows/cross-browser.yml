@@ -35,7 +35,13 @@ jobs:
           test -f node_modules/@playwright/test/cli.js
 
       - name: Instalar Firefox e WebKit
-        run: node node_modules/@playwright/test/cli.js install firefox webkit
+        run: |
+          node --version
+          node node_modules/@playwright/test/cli.js --version
+          node node_modules/@playwright/test/cli.js install firefox webkit > install.log 2>&1 || {
+            echo "::error::$(tail -n 30 install.log | tr '\n' ' ')"
+            exit 1
+          }
 
       - name: Instalar dependências dos navegadores
         run: sudo node node_modules/@playwright/test/cli.js install-deps firefox webkit
