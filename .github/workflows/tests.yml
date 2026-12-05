@@ -56,7 +56,7 @@ jobs:
         run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
 
       - name: Instalar navegadores E2E
-        run: pwsh Onda.E2E/bin/Debug/net10.0/playwright.ps1 install --with-deps firefox webkit
+        run: npx --yes playwright@1.55.0 install --with-deps firefox webkit
 
       - name: Rodar testes E2E (fluxo, acessibilidade e LiveKit)
         run: dotnet test Onda.E2E/Onda.E2E.csproj -c Debug --no-build --nologo
