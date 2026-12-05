@@ -123,17 +123,20 @@ Os testes ficam em `Onda.Tests` (xUnit) e cobrem os serviços e a camada HTTP.
 dotnet test Onda.Tests\Onda.Tests.csproj
 ```
 
-O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre nove cenários:
+O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o app real e cobre:
 
 - criar uma sala aberta, enviar uma mensagem no chat e sair;
 - criar uma sala com senha, entrar com um segundo navegador (outro cookie de convidado), conferir a presença, trocar mensagem e confirmar que a saída remove o participante;
 - errar a senha, ver o erro do gate e entrar em seguida com a senha correta;
 - cinco clientes no mesmo IP/NAT, com entrada, presença e chat entre todos;
 - contrato de `window.onda` (todos os métodos usados pelo Blazor continuam expostos) e alternância de tema claro/escuro;
-- provider LiveKit real: inicialização, room conectada, microfone, câmera, segundo participante e chat;
-- moderação: o dono expulsa o convidado e a presença some;
+- provider LiveKit real: inicialização, room conectada, microfone, câmera, tela, segundo participante e chat;
+- moderação: expulsão, banimento com bloqueio de reentrada e transferência de administração;
 - reconexão: o convidado fica offline, volta e a sala/presença são restauradas;
-- handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome.
+- handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome;
+- fluxo principal em Chromium, Firefox e WebKit;
+- microfone, câmera e compartilhamento de tela no mesh e no LiveKit, com dispositivos falsos;
+- acessibilidade axe nos diálogos do dono (qualidade, notificações, banimentos e configurações).
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
@@ -154,7 +157,7 @@ $env:ONDA_LIVEKIT_API_SECRET = "devsecret-0123456789abcdef0123456789"
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
 
-No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis.
+No CI, o workflow `Testes` sobe esse mesmo container como serviço, instala Firefox/WebKit com o Playwright e exporta as variáveis. A suíte E2E roda em série para evitar disputa de CPU entre navegadores e mídia.
 
 O teste de carga é manual e não roda no CI por padrão. Ele cria uma sala, entra com N convidados, valida a presença e troca mensagens:
 

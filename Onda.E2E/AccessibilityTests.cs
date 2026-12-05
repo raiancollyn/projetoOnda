@@ -100,6 +100,52 @@ public sealed class AccessibilityTests(OndaAppFixture app) : IClassFixture<OndaA
         await AssertNoViolationsAsync(guest, "password-gate");
     }
 
+    [Fact]
+    public async Task OwnerDialogs_HaveNoAxeViolations()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+        var page = await browser.NewPageAsync();
+        page.SetDefaultTimeout(15_000);
+
+        await page.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(page, "Sala diálogos acessíveis");
+        await WaitForRoomAsync(page);
+
+        await OpenSettingsMenuAsync(page);
+        await AssertNoViolationsAsync(page, "room-settings-menu");
+
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "Qualidade" }).ClickAsync();
+        var quality = await WaitForModalAsync(page);
+        await AssertNoViolationsAsync(page, "room-quality-dialog");
+        await quality.Locator(".modal-close-button").ClickAsync();
+
+        await OpenSettingsMenuAsync(page);
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "Notificações" }).ClickAsync();
+        var notifications = await WaitForModalAsync(page);
+        await AssertNoViolationsAsync(page, "room-notifications-dialog");
+        await notifications.Locator(".modal-close-button").ClickAsync();
+
+        await OpenSettingsMenuAsync(page);
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "Banimentos" }).ClickAsync();
+        var bans = await WaitForModalAsync(page);
+        await AssertNoViolationsAsync(page, "room-bans-dialog");
+        await bans.Locator(".modal-close-button").ClickAsync();
+
+        await OpenSettingsMenuAsync(page);
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "Configurações da sala" }).Last.ClickAsync();
+        var settings = await WaitForModalAsync(page);
+        await AssertNoViolationsAsync(page, "room-settings-dialog");
+        await settings.Locator(".modal-close-button").ClickAsync();
+    }
+
+    private static async Task OpenSettingsMenuAsync(IPage page)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = "Configurações da sala" }).First.ClickAsync();
+        await page.Locator(".room-settings-menu").WaitForAsync(
+            new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
+    }
+
     private static async Task AssertNoViolationsAsync(IPage page, string label)
     {
         // Animações em andamento mudam a cor composta e geram falso positivo de contraste.

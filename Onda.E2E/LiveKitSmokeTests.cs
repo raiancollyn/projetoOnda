@@ -22,6 +22,7 @@ public sealed class LiveKitSmokeTests(OndaLiveKitAppFixture app) : IClassFixture
                 "--no-sandbox",
                 "--use-fake-device-for-media-stream",
                 "--use-fake-ui-for-media-stream",
+                "--auto-select-desktop-capture-source=Entire screen",
                 "--autoplay-policy=no-user-gesture-required"
             ]
         });
@@ -59,6 +60,9 @@ public sealed class LiveKitSmokeTests(OndaLiveKitAppFixture app) : IClassFixture
             if (!before.local.cameraOn) {
                 await module.toggleCamera();
             }
+            if (!before.local.screenOn) {
+                await module.toggleScreenShare(true);
+            }
             const audio = await module.getAudioSettings();
             const cameras = await module.getCameraOptions();
             module.setAudioInputVolume(0.5);
@@ -75,12 +79,14 @@ public sealed class LiveKitSmokeTests(OndaLiveKitAppFixture app) : IClassFixture
             return JSON.stringify({
                 micOn: after.local.micOn,
                 cameraOn: after.local.cameraOn,
+                screenOn: after.local.screenOn,
                 audioSettings: Boolean(audio) && typeof audio === 'object',
                 cameraOptions: Array.isArray(cameras.devices)
             });
         }");
         Assert.Contains("\"micOn\":true", moduleSmoke, StringComparison.Ordinal);
         Assert.Contains("\"cameraOn\":true", moduleSmoke, StringComparison.Ordinal);
+        Assert.Contains("\"screenOn\":true", moduleSmoke, StringComparison.Ordinal);
         Assert.Contains("\"audioSettings\":true", moduleSmoke, StringComparison.Ordinal);
         Assert.Contains("\"cameraOptions\":true", moduleSmoke, StringComparison.Ordinal);
 

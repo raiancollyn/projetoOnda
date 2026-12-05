@@ -22,6 +22,7 @@ public sealed class MeshMediaTests(OndaAppFixture app) : IClassFixture<OndaAppFi
                 "--no-sandbox",
                 "--use-fake-device-for-media-stream",
                 "--use-fake-ui-for-media-stream",
+                "--auto-select-desktop-capture-source=Entire screen",
                 "--autoplay-policy=no-user-gesture-required"
             ]
         });
@@ -64,6 +65,9 @@ public sealed class MeshMediaTests(OndaAppFixture app) : IClassFixture<OndaAppFi
             if (!before.local.cameraOn) {
                 await module.toggleCamera();
             }
+            if (!before.local.screenOn) {
+                await module.toggleScreenShare();
+            }
             const audioOptions = await module.getCameraOptions();
             const cameraCapabilities = module.getCameraCapabilities();
             const screenCapabilities = module.getScreenCapabilities();
@@ -79,6 +83,7 @@ public sealed class MeshMediaTests(OndaAppFixture app) : IClassFixture<OndaAppFi
                 initialized: after.initialized,
                 micOn: after.local.micOn,
                 cameraOn: after.local.cameraOn,
+                screenOn: after.local.screenOn,
                 cameraDevices: Array.isArray(audioOptions.devices),
                 cameraCapabilitiesCalled: cameraCapabilities === null || typeof cameraCapabilities === 'object',
                 screenCapabilitiesCalled: screenCapabilities === null || typeof screenCapabilities === 'object',
@@ -88,6 +93,7 @@ public sealed class MeshMediaTests(OndaAppFixture app) : IClassFixture<OndaAppFi
 
         Assert.Contains("\"initialized\":true", result, StringComparison.Ordinal);
         Assert.Contains("\"micOn\":true", result, StringComparison.Ordinal);
+        Assert.Contains("\"screenOn\":true", result, StringComparison.Ordinal);
         Assert.Contains("\"cameraDevices\":true", result, StringComparison.Ordinal);
         Assert.Contains("\"cameraCapabilitiesCalled\":true", result, StringComparison.Ordinal);
         Assert.Contains("\"screenCapabilitiesCalled\":true", result, StringComparison.Ordinal);

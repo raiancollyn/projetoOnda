@@ -442,6 +442,97 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.Empty(guestConsoleErrors);
     }
 
+    [Fact]
+    public async Task OwnerCanTransferOwnership()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var host = await NewParticipantAsync(browser, new List<string>(), new List<string>());
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala transferência E2E", password: null);
+        await WaitForRoomAsync(host);
+
+        var guest = await NewParticipantAsync(browser, new List<string>(), new List<string>());
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+        if (await guest.Locator(".gate-submit").IsVisibleAsync())
+        {
+            await guest.Locator(".gate-submit").ClickAsync();
+        }
+
+        await WaitForRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        await host.Locator(".people-admin-action").First.ClickAsync();
+        var adminDialog = host.Locator(".modal-card");
+        await adminDialog.WaitForAsync();
+        await adminDialog.GetByRole(AriaRole.Button, new() { Name = "Passar administração" }).ClickAsync();
+        await host.WaitForFunctionAsync(
+            "() => document.querySelectorAll('.people-admin-action').length === 0",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 10_000 });
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelectorAll('.people-host').length >= 1",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 10_000 });
+    }
+
+    [Fact]
+    public async Task OwnerCanBanGuestAndBlockReentry()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var host = await NewParticipantAsync(browser, new List<string>(), new List<string>());
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala banimento E2E", password: null);
+        await WaitForRoomAsync(host);
+
+        var guestContext = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OndaBanTest",
+            ViewportSize = new ViewportSize { Width = 800, Height = 600 },
+            Locale = "en-US"
+        });
+        var guest = await guestContext.NewPageAsync();
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+        if (await guest.Locator(".gate-submit").IsVisibleAsync())
+        {
+            await guest.Locator(".gate-submit").ClickAsync();
+        }
+
+        await WaitForRoomAsync(guest);
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 2);
+
+        await host.Locator(".people-admin-action").First.ClickAsync();
+        var adminDialog = host.Locator(".modal-card");
+        await adminDialog.WaitForAsync();
+        await adminDialog.Locator("input[placeholder='Motivo do banimento']").FillAsync("teste de ban");
+        await adminDialog.GetByRole(AriaRole.Button, new() { Name = "Banir" }).ClickAsync();
+
+        var notice = guest.GetByRole(AriaRole.Button, new() { Name = "Voltar ao início" });
+        await notice.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 20_000 });
+        await notice.ClickAsync();
+        await guest.WaitForURLAsync($"{new Uri(app.BaseUrl).GetLeftPart(UriPartial.Authority)}/", new() { Timeout = 20_000 });
+
+        await ShowPeopleAsync(host);
+        await WaitForPeopleCountAsync(host, 1);
+
+        await guest.GotoAsync(host.Url);
+        await guest.GetByText("Você foi banido").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
+        await guestContext.DisposeAsync();
+    }
+
     private static async Task<IPage> NewParticipantAsync(
         IBrowser browser,
         ICollection<string> pageErrors,
