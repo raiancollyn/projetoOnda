@@ -157,7 +157,7 @@ $env:ONDA_LIVEKIT_API_SECRET = "devsecret-0123456789abcdef0123456789"
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
 
-No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis. A suíte E2E roda em série para evitar disputa de CPU entre navegadores e mídia. O CI executa o fluxo principal no Chromium; Firefox e WebKit rodam localmente com:
+No CI, o workflow `Testes` sobe esse mesmo container como serviço e exporta as variáveis. A suíte E2E roda em série para evitar disputa de CPU entre navegadores e mídia. O workflow `Cross-browser` roda o fluxo principal em Chromium, Firefox e WebKit usando Ubuntu 24.04 e Playwright 1.55.0. Para repetir localmente:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Onda.E2E\bin\Debug\net10.0\playwright.ps1 install firefox webkit
