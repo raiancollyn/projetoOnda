@@ -139,6 +139,40 @@ public sealed class AccessibilityTests(OndaAppFixture app) : IClassFixture<OndaA
         await settings.Locator(".modal-close-button").ClickAsync();
     }
 
+    [Fact]
+    public async Task AdminDialog_HasNoAxeViolations()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var host = await browser.NewPageAsync();
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala admin acessível");
+        await WaitForRoomAsync(host);
+
+        var guest = await browser.NewPageAsync();
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(host.Url);
+        await guest.WaitForFunctionAsync(
+            "() => document.querySelector('.room-app') || document.querySelector('.gate-submit')");
+        if (await guest.Locator(".gate-submit").IsVisibleAsync())
+        {
+            await guest.Locator(".gate-submit").ClickAsync();
+        }
+
+        await WaitForRoomAsync(guest);
+        await host.WaitForFunctionAsync(
+            "(expected) => document.querySelectorAll('.people-row').length === expected",
+            2,
+            new PageWaitForFunctionOptions { Timeout = 20_000 });
+
+        await host.Locator(".people-admin-action").First.ClickAsync();
+        var dialog = await WaitForModalAsync(host);
+        await AssertNoViolationsAsync(host, "room-admin-dialog");
+        await dialog.Locator(".modal-close-button").ClickAsync();
+    }
+
     private static async Task OpenSettingsMenuAsync(IPage page)
     {
         await page.GetByRole(AriaRole.Button, new() { Name = "Configurações da sala" }).First.ClickAsync();

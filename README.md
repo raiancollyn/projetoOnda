@@ -136,7 +136,7 @@ O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o ap
 - handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome;
 - fluxo principal em Chromium, Firefox e WebKit;
 - microfone, câmera e compartilhamento de tela no mesh e no LiveKit, com dispositivos falsos;
-- acessibilidade axe nos diálogos do dono (qualidade, notificações, banimentos e configurações).
+- acessibilidade axe nos diálogos do dono (administração de participante, qualidade, notificações, banimentos e configurações).
 
 ```powershell
 dotnet build Onda.E2E\Onda.E2E.csproj -c Debug
