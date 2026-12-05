@@ -33,7 +33,10 @@ jobs:
         run: npm install --no-save --no-package-lock playwright@1.55.0
 
       - name: Instalar Firefox e WebKit
-        run: npx playwright install --with-deps firefox webkit
+        run: ./node_modules/.bin/playwright install firefox webkit
+
+      - name: Instalar dependências dos navegadores
+        run: sudo ./node_modules/.bin/playwright install-deps firefox webkit
 
       - name: Compilar testes E2E
         run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
