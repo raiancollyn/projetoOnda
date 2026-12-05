@@ -175,6 +175,8 @@ dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter LoadTest
 
 Use uma URL externa real (produção ou VPS de teste) para validar NAT/WAN; os testes comuns usam loopback. Sem as variáveis, o teste é ignorado.
 
+O workflow `Load test` executa esse cenário toda segunda às 06:10 UTC, com **2 convidados** por padrão, e também pode ser disparado manualmente. Configure `ONDA_LOAD_URL` e `ONDA_LOAD_CLIENTS` como variáveis do repositório para apontar para a VPS de teste; sem elas, usa `https://onda.dpbr.net` e 2 clientes.
+
 O teste usa o Chrome já instalado (`Channel = "chrome"`) e cai para o Chromium padrão se necessário. Ele falha se houver erro de página ou erro no console.
 
 A acessibilidade é verificada no mesmo projeto com `axe-core` (`Deque.AxeCore.Playwright`) na home, no modal de criação, na sala (pessoas, chat e destaque), no diálogo de saída e no gate de senha, nos temas claro e escuro. Qualquer violação encontrada pelo axe falha o teste.

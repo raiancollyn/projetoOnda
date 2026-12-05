@@ -1,0 +1,54 @@
+name: Load test
+
+on:
+  schedule:
+    # Segunda-feira, 06:10 UTC (03:10 em Brasília)
+    - cron: "10 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL da VPS de teste"
+        required: false
+        default: "https://onda.dpbr.net"
+      clients:
+        description: "Número de convidados (baixo)"
+        required: false
+        default: "2"
+  push:
+    paths:
+      - ".github/workflows/load-test.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: true
+
+jobs:
+  load:
+    name: Carga externa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compilar testes E2E
+        run: dotnet build Onda.E2E/Onda.E2E.csproj -c Debug --nologo
+
+      - name: Rodar carga externa
+        env:
+          ONDA_LOAD_URL: ${{ inputs.url || vars.ONDA_LOAD_URL || 'https://onda.dpbr.net' }}
+          ONDA_LOAD_CLIENTS: ${{ inputs.clients || vars.ONDA_LOAD_CLIENTS || '2' }}
+        run: |
+          echo "URL=$ONDA_LOAD_URL clientes=$ONDA_LOAD_CLIENTS"
+          dotnet test Onda.E2E/Onda.E2E.csproj -c Debug --no-build --nologo \
+            --filter LoadTest_SharedExternalUrl \
+            --logger "console;verbosity=normal"
