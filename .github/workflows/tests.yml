@@ -46,6 +46,9 @@ jobs:
       - name: Verificar contraste das cores
         run: node tools/contrast-check.mjs
 
+      - name: Verificar CSS gerado da home
+        run: node tools/build-home-css.mjs --check
+
       - name: Rodar testes
         run: dotnet test Onda.Tests/Onda.Tests.csproj --nologo
 

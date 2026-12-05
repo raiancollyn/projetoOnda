@@ -1,0 +1,210 @@
+/* ---------- Hero ---------- */
+
+.hero {
+    position: relative;
+    isolation: isolate;
+    padding: clamp(2.8rem, 5vw, 5.6rem) 0 clamp(4.5rem, 8vw, 8rem);
+    overflow: hidden;
+}
+
+.hero-grid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 0.98fr) minmax(430px, 1.02fr);
+    gap: clamp(2rem, 6vw, 6.2rem);
+    align-items: center;
+}
+
+.hero-grid-lines {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.33;
+    background-image:
+        linear-gradient(rgba(21, 35, 31, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(21, 35, 31, 0.055) 1px, transparent 1px);
+    background-size: 5.2rem 5.2rem;
+    mask-image: radial-gradient(ellipse 82% 70% at 65% 45%, #000 10%, transparent 74%);
+    -webkit-mask-image: radial-gradient(ellipse 82% 70% at 65% 45%, #000 10%, transparent 74%);
+    pointer-events: none;
+}
+
+.hero-aura {
+    position: absolute;
+    z-index: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(18px);
+}
+
+.hero-aura-one {
+    top: -12rem;
+    right: -9rem;
+    width: 42rem;
+    height: 42rem;
+    background: radial-gradient(circle, rgba(205, 242, 124, 0.4) 0%, rgba(205, 242, 124, 0.08) 43%, transparent 68%);
+}
+
+.hero-aura-two {
+    left: -14rem;
+    bottom: -16rem;
+    width: 36rem;
+    height: 36rem;
+    background: radial-gradient(circle, rgba(255, 111, 89, 0.17) 0%, transparent 66%);
+}
+
+.hero-eyebrow {
+    margin-bottom: 1.6rem;
+    color: var(--ink-soft);
+    animation: rise-in 700ms var(--ease-out) both;
+}
+
+.hero-copy h1 {
+    max-width: 9ch;
+    font-family: var(--font-display);
+    font-size: clamp(3.8rem, 7.15vw, 6.35rem);
+    font-weight: 760;
+    line-height: 0.87;
+    letter-spacing: -0.072em;
+    color: var(--ink);
+    animation: rise-in 850ms 60ms var(--ease-out) both;
+}
+
+.hero-copy h1 em {
+    position: relative;
+    display: inline-block;
+    font-family: var(--font-accent);
+    font-weight: 400;
+    font-style: italic;
+    letter-spacing: -0.045em;
+    color: var(--coral);
+}
+
+.hero-copy h1 em::after {
+    content: "";
+    position: absolute;
+    left: 1%;
+    right: -2%;
+    bottom: 0.01em;
+    height: 0.055em;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.34;
+    transform: rotate(-1.4deg);
+}
+
+.hero-lede {
+    max-width: 31rem;
+    margin-top: 1.85rem;
+    color: var(--ink-soft);
+    font-size: clamp(0.96rem, 1.3vw, 1.06rem);
+    line-height: 1.68;
+    letter-spacing: -0.012em;
+    animation: rise-in 850ms 130ms var(--ease-out) both;
+}
+
+.hero-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    margin-top: 2.1rem;
+    animation: rise-in 850ms 200ms var(--ease-out) both;
+}
+
+.quick-join {
+    display: flex;
+    align-items: center;
+    width: 18.4rem;
+    height: 3.5rem;
+    padding: 0.34rem 0.38rem 0.34rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 253, 248, 0.66);
+    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.quick-join:focus-within {
+    border-color: rgba(21, 35, 31, 0.3);
+    background: #fffdf8;
+    box-shadow: 0 0 0 4px rgba(21, 35, 31, 0.06);
+}
+
+.quick-join-icon {
+    display: inline-grid;
+    place-items: center;
+    color: var(--ink-muted);
+    margin-right: 0.48rem;
+}
+
+.quick-join input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 540;
+    letter-spacing: -0.005em;
+}
+
+.quick-join input::placeholder {
+    color: var(--ink-muted);
+}
+
+.quick-join button {
+    display: inline-grid;
+    place-items: center;
+    width: 2.68rem;
+    height: 2.68rem;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--cream);
+    cursor: pointer;
+    transition: background-color 160ms ease, transform 200ms var(--ease-out);
+}
+
+.quick-join button:hover {
+    background: var(--coral);
+    color: var(--ink);
+    transform: translateX(1px);
+}
+
+.hero-join-error {
+    max-width: 32rem;
+    margin-top: 0.8rem;
+    animation: rise-in 250ms var(--ease-out) both;
+}
+
+.hero-notes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 1.8rem;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    font-weight: 560;
+    animation: rise-in 850ms 260ms var(--ease-out) both;
+}
+
+.hero-notes li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.hero-notes li .onda-icon {
+    color: var(--ink);
+    background: var(--lime);
+    border-radius: 50%;
+    width: 1.15rem;
+    height: 1.15rem;
+    padding: 0.16rem;
+}
+

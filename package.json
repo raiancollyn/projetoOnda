@@ -7,6 +7,8 @@
     "lighthouse": "lhci autorun",
     "lighthouse:mobile": "lhci autorun --config=.lighthouserc.mobile.json",
     "lighthouse:collect": "lhci collect",
+    "build:home-css": "node tools/build-home-css.mjs",
+    "check:home-css": "node tools/build-home-css.mjs --check",
     "lighthouse:assert": "lhci assert"
   },
   "devDependencies": {

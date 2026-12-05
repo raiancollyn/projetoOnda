@@ -192,6 +192,15 @@ node tools\contrast-check.mjs
 
 O script lê os tokens direto de `wwwroot/app.css` e `wwwroot/theme.css` e confere os pares de texto/fundo nos dois temas contra o mínimo **WCAG AA (4.5:1)**. Ele sai com código de erro quando algum par fica abaixo, e também roda no CI.
 
+### CSS da home
+
+```powershell
+npm run build:home-css
+npm run check:home-css
+```
+
+`Home.razor.css` é gerado a partir dos parciais em `tools/home-css/`. O CI usa `check:home-css` para impedir que o arquivo gerado fique fora de sincronia.
+
 ## Performance (Lighthouse)
 
 O [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) roda no workflow `.github/workflows/lighthouse.yml` em dois perfis, com três execuções por build:
@@ -271,7 +280,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Services/RoomModerationService.cs` | Bloqueios, castigo, expulsão, banimento, dono e avisos |
 | `Services/RoomLifecycleService.cs` | Criação, entrada, saída, renomeação, snapshots e persistência de salas |
 | `Services/ChatStore.cs` | Fachada da persistência, delegando para os stores de `Services/Storage/` |
-| `Services/Storage/SqliteDatabase.cs` | Arquivo, conexões, esquema, migrações, backup e checkpoint do SQLite |
+| `Services/Storage/SqliteDatabase.cs` | Arquivo, conexões, esquema, backup e checkpoint do SQLite |
+| `Services/Storage/SchemaMigrations.cs` | Migrações versionadas e idempotentes registradas em `schema_migrations` |
 | `Services/Storage/RoomStore.cs` | Salas, configurações, visitas, expiração e limpeza |
 | `Services/Storage/ChatMessageStore.cs` | Mensagens e limite por sala |
 | `Services/Storage/RoomAccessStore.cs` | Autorizações de senha por convidado |
@@ -281,6 +291,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Services/LiveKitTokenService.cs` | JWT de entrada no LiveKit, assinado com HMAC-SHA256 |
 | `Models/MediaOptions.cs` | Provider, capacidade, ICE/TURN e preferências de qualidade |
 | `Components/Pages/Home.razor` | Landing page, criação e listagem de salas |
+| `Components/Pages/Home.razor.css` | CSS scoped gerado a partir de `tools/home-css/` |
+| `tools/home-css/` + `tools/build-home-css.mjs` | Parciais por seção da home e gerador/verificador do CSS |
 | `Components/Pages/Room.razor` + `Room.razor.*.cs` | Composição da sala e partials de ciclo de vida, mídia, presença, chat, moderação e diálogos |
 | `Components/Shared/Room*.razor` | Header, palco, dock, chat, pessoas, gate e diálogos da sala |
 | `wwwroot/js/webrtc.js` | Fachada pública do mesh; preserva os exports usados por `Room.razor` |
@@ -313,6 +325,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 O `RoomLifecycleService` é o dono do lock que protege o dicionário de salas e o `RoomState` compartilhado. O `RoomService` usa o mesmo lock nas fachadas de presença, chat e moderação; nenhum serviço deve acessar o estado das salas sem ele.
 
 O `ChatStore` continua sendo o ponto único de injeção para persistência. Internamente ele apenas delega: `SqliteDatabase` cuida do arquivo/esquema/backup, e `RoomStore`, `ChatMessageStore`, `RoomAccessStore`, `RoomBanStore` e `GuestIdentityRepository` cuidam de uma tabela ou grupo coeso de tabelas. Nenhum serviço de sala fala SQL diretamente.
+
+O esquema usa migrações versionadas em `SchemaMigrations`: bancos antigos recebem a versão 1 de forma idempotente e migrações futuras rodam uma única vez dentro de uma transação. O CSS da home é gerado por `npm run build:home-css`; edite `tools/home-css/*.css`, nunca o `Home.razor.css` diretamente.
 
 O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
 

@@ -1,0 +1,177 @@
+/* ---------- How it works ---------- */
+
+.how-section {
+    position: relative;
+    padding: clamp(4.5rem, 8vw, 7.5rem) 0;
+    border-top: 1px solid var(--line);
+    background:
+        radial-gradient(circle at 55% 0, rgba(255, 255, 255, 0.45), transparent 40%),
+        var(--cream-deep);
+}
+
+.how-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    margin-bottom: 2.7rem;
+}
+
+.how-heading > p {
+    max-width: 23rem;
+    padding-bottom: 0.45rem;
+    color: var(--ink-soft);
+    font-size: 0.84rem;
+    line-height: 1.65;
+}
+
+.steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+.step-card {
+    position: relative;
+    min-height: 14.5rem;
+    padding: 1.4rem;
+    overflow: hidden;
+    border: 1px solid rgba(21, 35, 31, 0.1);
+    border-radius: 1.25rem;
+    background: rgba(255, 253, 248, 0.52);
+    transition: background-color 220ms ease, transform 280ms var(--ease-out);
+}
+
+.step-card:hover {
+    background: rgba(255, 253, 248, 0.85);
+    transform: translateY(-3px);
+}
+
+.step-number {
+    position: absolute;
+    top: 0.8rem;
+    right: 1rem;
+    color: rgba(21, 35, 31, 0.15);
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 760;
+    line-height: 1;
+    letter-spacing: -0.06em;
+}
+
+.step-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    background: var(--ink);
+    color: var(--cream);
+}
+
+.step-card:nth-child(2) .step-icon {
+    background: var(--coral);
+    color: var(--ink);
+}
+
+.step-card:nth-child(3) .step-icon {
+    background: var(--lime);
+    color: var(--ink);
+}
+
+.step-card h3 {
+    margin-top: 1.55rem;
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    font-weight: 720;
+    letter-spacing: -0.04em;
+}
+
+.step-card p {
+    margin-top: 0.5rem;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    line-height: 1.6;
+}
+
+.privacy-banner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    margin-top: 0.9rem;
+    padding: clamp(1.6rem, 3.5vw, 2.6rem);
+    overflow: hidden;
+    border-radius: 1.45rem;
+    background:
+        radial-gradient(circle at 82% 16%, rgba(205, 242, 124, 0.17), transparent 38%),
+        radial-gradient(circle at 9% 100%, rgba(110, 212, 184, 0.09), transparent 40%),
+        var(--forest);
+    color: var(--cream);
+    isolation: isolate;
+}
+
+.privacy-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.privacy-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.9rem;
+    height: 2.9rem;
+    flex: 0 0 auto;
+    border: 1px solid rgba(205, 242, 124, 0.17);
+    border-radius: 0.9rem;
+    background: rgba(205, 242, 124, 0.1);
+    color: var(--lime);
+}
+
+.privacy-banner .eyebrow {
+    color: var(--lime);
+    margin-bottom: 0.45rem;
+}
+
+.privacy-banner h3 {
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 2.8vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1.06;
+    color: var(--cream);
+}
+
+.privacy-banner p:not(.eyebrow) {
+    max-width: 36rem;
+    margin-top: 0.5rem;
+    color: rgba(247, 243, 235, 0.6);
+    font-size: 0.77rem;
+    line-height: 1.55;
+}
+
+.privacy-banner > .button {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+}
+
+.privacy-rings {
+    position: absolute;
+    z-index: 0;
+    right: -4rem;
+    top: -8rem;
+    width: 24rem;
+    height: 24rem;
+    border: 1px solid rgba(205, 242, 124, 0.12);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 4rem rgba(205, 242, 124, 0.025),
+        0 0 0 8rem rgba(205, 242, 124, 0.02);
+}
+

@@ -1,3 +1,6 @@
+/* GERADO por tools/build-home-css.mjs a partir de tools/home-css/*.css.
+   Edite os parciais e rode: npm run build:home-css */
+
 .home {
     position: relative;
     min-height: 100dvh;
@@ -2428,3 +2431,4 @@
         padding: 1.15rem;
     }
 }
+

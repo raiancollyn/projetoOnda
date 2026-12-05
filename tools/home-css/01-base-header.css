@@ -1,0 +1,115 @@
+.home {
+    position: relative;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background:
+        radial-gradient(circle at 88% 8%, rgba(205, 242, 124, 0.22), transparent 24rem),
+        radial-gradient(circle at 8% 35%, rgba(255, 111, 89, 0.08), transparent 26rem),
+        var(--cream);
+}
+
+/* ---------- Header ---------- */
+
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    border-bottom: 1px solid transparent;
+    background: rgba(247, 243, 235, 0.76);
+    backdrop-filter: blur(18px) saturate(1.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.1);
+}
+
+.nav-shell {
+    display: flex;
+    align-items: center;
+    min-height: 4.9rem;
+    gap: 2rem;
+}
+
+.desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.8rem;
+    margin-right: auto;
+}
+
+.desktop-nav a {
+    position: relative;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    font-weight: 620;
+    letter-spacing: -0.005em;
+    transition: color 160ms ease;
+}
+
+.desktop-nav a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -0.35rem;
+    width: 0;
+    height: 1.5px;
+    border-radius: 999px;
+    background: var(--coral);
+    transition: width 220ms var(--ease-out);
+}
+
+.desktop-nav a:hover {
+    color: var(--ink);
+}
+
+.desktop-nav a:hover::after {
+    width: 100%;
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-left: auto;
+}
+
+.user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.35rem;
+    padding: 0.25rem 0.7rem 0.25rem 0.28rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 253, 248, 0.55);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 200ms var(--ease-out);
+}
+
+.user-chip:hover {
+    border-color: var(--line-strong);
+    background: rgba(255, 253, 248, 0.95);
+    transform: translateY(-1px);
+}
+
+.nav-actions ::deep .avatar {
+    border-radius: 50%;
+}
+
+.user-chip-name {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 640;
+    letter-spacing: -0.01em;
+}
+
+.user-chip > .onda-icon {
+    color: var(--ink-muted);
+}
+
+.nav-create {
+    min-height: 2.45rem;
+    font-size: 0.76rem;
+}
+

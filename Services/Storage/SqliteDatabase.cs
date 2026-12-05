@@ -184,104 +184,7 @@ public sealed class SqliteDatabase
             command.ExecuteNonQuery();
         }
 
-        using (var schema = connection.CreateCommand())
-        {
-            schema.CommandText = """
-                CREATE TABLE IF NOT EXISTS rooms (
-                    id TEXT NOT NULL PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    owner_id TEXT NOT NULL,
-                    owner_name TEXT NOT NULL,
-                    created_at_ms INTEGER NOT NULL,
-                    last_activity_ms INTEGER NOT NULL,
-                    password_salt TEXT NULL,
-                    password_hash TEXT NULL,
-                    empty_since_ms INTEGER NULL,
-                    max_participants INTEGER NOT NULL DEFAULT 0
-                );
-
-                CREATE TABLE IF NOT EXISTS room_messages (
-                    id TEXT NOT NULL PRIMARY KEY,
-                    room_id TEXT NOT NULL,
-                    sender_id TEXT NULL,
-                    sender_name TEXT NOT NULL,
-                    body TEXT NOT NULL,
-                    sent_at_ms INTEGER NOT NULL,
-                    is_system INTEGER NOT NULL,
-                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
-                );
-
-                CREATE INDEX IF NOT EXISTS ix_room_messages_room_time
-                    ON room_messages(room_id, sent_at_ms);
-
-                CREATE TABLE IF NOT EXISTS room_visits (
-                    id TEXT NOT NULL PRIMARY KEY,
-                    room_id TEXT NOT NULL,
-                    guest_id TEXT NOT NULL,
-                    guest_name TEXT NOT NULL,
-                    avatar_tone INTEGER NOT NULL,
-                    joined_at_ms INTEGER NOT NULL,
-                    left_at_ms INTEGER NULL,
-                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
-                );
-
-                CREATE INDEX IF NOT EXISTS ix_room_visits_room_time
-                    ON room_visits(room_id, joined_at_ms);
-
-                CREATE INDEX IF NOT EXISTS ix_room_visits_room_guest
-                    ON room_visits(room_id, guest_id, joined_at_ms);
-
-                CREATE TABLE IF NOT EXISTS room_access (
-                    room_id TEXT NOT NULL,
-                    guest_id TEXT NOT NULL,
-                    password_fingerprint TEXT NOT NULL,
-                    granted_at_ms INTEGER NOT NULL,
-                    PRIMARY KEY (room_id, guest_id),
-                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
-                );
-
-                CREATE TABLE IF NOT EXISTS guest_identities (
-                    token_hash TEXT NOT NULL PRIMARY KEY,
-                    guest_id TEXT NOT NULL,
-                    name TEXT NOT NULL,
-                    avatar_tone INTEGER NOT NULL,
-                    updated_at_ms INTEGER NOT NULL
-                );
-
-                CREATE TABLE IF NOT EXISTS room_bans (
-                    id TEXT NOT NULL PRIMARY KEY,
-                    room_id TEXT NOT NULL,
-                    device_id TEXT NOT NULL,
-                    guest_name TEXT NOT NULL,
-                    reason TEXT NOT NULL,
-                    banned_at_ms INTEGER NOT NULL,
-                    expires_at_ms INTEGER NULL,
-                    banned_by_name TEXT NOT NULL,
-                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
-                    UNIQUE (room_id, device_id)
-                );
-
-                CREATE INDEX IF NOT EXISTS ix_room_bans_room_device
-                    ON room_bans(room_id, device_id);
-                """;
-            schema.ExecuteNonQuery();
-        }
-
-        EnsureRoomColumn(connection, "empty_since_ms", "INTEGER NULL");
-        EnsureRoomColumn(connection, "max_participants", "INTEGER NOT NULL DEFAULT 0");
-
-        // This index must be created only after the column exists on databases
-        // created by older versions. Creating it in the schema batch above
-        // fails on those databases because CREATE TABLE IF NOT EXISTS does not
-        // add new columns.
-        using (var index = connection.CreateCommand())
-        {
-            index.CommandText = """
-                CREATE INDEX IF NOT EXISTS ix_rooms_empty_since
-                    ON rooms(empty_since_ms);
-                """;
-            index.ExecuteNonQuery();
-        }
+        SchemaMigrations.Apply(connection, _logger);
 
         // After a process restart no browser/native session is authoritative.
         // Give every room a fresh 30-minute grace window, while preserving an
@@ -316,30 +219,5 @@ public sealed class SqliteDatabase
         _logger.LogInformation(
             "SQLite persistence ready at {DatabasePath}; rooms and history are preserved.",
             _databasePath);
-    }
-
-    private static void EnsureRoomColumn(SqliteConnection connection, string column, string definition)
-    {
-        var exists = false;
-        using (var info = connection.CreateCommand())
-        {
-            info.CommandText = "PRAGMA table_info(rooms);";
-            using var reader = info.ExecuteReader();
-            while (reader.Read())
-            {
-                if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
-                {
-                    exists = true;
-                    break;
-                }
-            }
-        }
-
-        if (!exists)
-        {
-            using var alter = connection.CreateCommand();
-            alter.CommandText = $"ALTER TABLE rooms ADD COLUMN {column} {definition};";
-            alter.ExecuteNonQuery();
-        }
     }
 }
