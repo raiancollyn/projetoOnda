@@ -320,7 +320,8 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `wwwroot/js/site-native.js` | Ponte com o plugin nativo (mic, câmera, tela, áudio e exit guard) |
 | `wwwroot/js/site-presence.js` | Heartbeat, visibilidade, foco e marca de aba da sala |
 | `wwwroot/js/site-pull-to-refresh.js` | Pull-to-refresh da sala no mobile |
-| `wwwroot/js/site-pip.js` | PiP de vídeo, participante e janela do desktop |
+| `wwwroot/js/site-pip.js` | Orquestração do PiP de vídeo, participante e janela do desktop |
+| `wwwroot/js/site-pip-render.js` | Canvas, avatar, vídeo e moldura desenhados no PiP |
 | `wwwroot/js/site-notifications.js` | Preferências, sons e notificações de chat |
 | `wwwroot/js/site-desktop-capture.js` | Captura de tela via seletor nativo do app desktop |
 | `wwwroot/app.css` | Design system e responsividade |
@@ -334,7 +335,7 @@ O `ChatStore` continua sendo o ponto único de injeção para persistência. Int
 
 O esquema usa migrações versionadas em `SchemaMigrations`: bancos antigos recebem a versão 1 de forma idempotente e migrações futuras rodam uma única vez dentro de uma transação. O CSS da home é gerado por `npm run build:home-css`; edite `tools/home-css/*.css`, nunca o `Home.razor.css` diretamente.
 
-O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
+O cliente também é dividido: os módulos `site-*.js` registram funções em `window.OndaModules`, carregam antes do núcleo e o `site.js` publica a API congelada em `window.onda`. A ordem dos `<script>` no `App.razor` importa: `site-native.js` vem antes de presença/pull-to-refresh/notificações, `site-pip-render.js` vem antes de `site-pip.js`, e `site.js` fica por último. O teste E2E `ClientAssetsTests` confere que todos os métodos usados pelo Blazor continuam expostos.
 
 No mesh, `webrtc.js` é apenas a fachada que reexporta `webrtc-lifecycle.js`, `webrtc-media.js`, `webrtc-quality.js` e `webrtc-peers.js`; eles compartilham o estado mutável de `webrtc-shared.js`. O E2E de sala importa a versão fingerprinted do módulo e valida `initialize`, `getDiagnostics`, peers, qualidade e o contrato de exports.
 
