@@ -314,6 +314,7 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `wwwroot/js/livekit-peers.js` | Eventos da Room, tracks remotos, PiP, volume e sync |
 | `wwwroot/js/livekit-quality.js` | Qualidade e capabilities de câmera/tela |
 | `wwwroot/js/livekit-lifecycle.js` | `initialize`/`dispose`, reconexão, heartbeat e página |
+| `wwwroot/js/livekit-viewer.js` | Retomada de vídeo do viewer ao voltar para a aba |
 | `wwwroot/js/livekit-diagnostics.js` | Snapshot de diagnóstico para E2E e depuração |
 | `wwwroot/js/site.js` | Núcleo do cliente: tema, boot, helpers, qualidade, PWA, media fit e fachada `window.onda` |
 | `wwwroot/js/site-native.js` | Ponte com o plugin nativo (mic, câmera, tela, áudio e exit guard) |
