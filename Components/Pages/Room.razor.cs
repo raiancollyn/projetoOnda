@@ -73,6 +73,7 @@ public partial class Room
     private CancellationTokenSource? _presenceLoopCts;
     private Task? _presenceLoopTask;
     private bool _jsInitializing;
+    private bool _attachmentUploaderReady;
     private string? _jsError;
     private bool _audioBlocked;
     private string? _actionPending;
@@ -117,6 +118,10 @@ public partial class Room
     private bool _chatSending;
     private string? _lastMessageId;
     private IReadOnlyList<ChatMessageView> _messages = [];
+    private bool _reactionBarOpen;
+    private readonly List<KeyValuePair<string, RoomReactionView>> _floatingReactions = [];
+    private string _liveAnnouncement = string.Empty;
+    private DateTimeOffset? _lastMuteAllApplied;
 
     private bool _showNameDialog;
     private string _nameDraft = string.Empty;

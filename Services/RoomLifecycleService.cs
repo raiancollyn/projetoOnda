@@ -104,6 +104,7 @@ public sealed class RoomLifecycleService
             EmptySince = persisted.EmptySince,
             PasswordSalt = persisted.PasswordSalt,
             PasswordHash = persisted.PasswordHash,
+            IsLocked = persisted.IsLocked,
             MaxParticipants = persisted.MaxParticipants > 0
                 ? Math.Clamp(persisted.MaxParticipants, 2, max)
                 : max
@@ -155,6 +156,7 @@ public sealed class RoomLifecycleService
             foreach (var expiredId in expired)
             {
                 _rooms.Remove(expiredId);
+                _chatStore.DeleteRoomAttachmentFiles(expiredId);
             }
 
             if (_chatStore.CountRooms() >= MaxRooms)
@@ -189,7 +191,8 @@ public sealed class RoomLifecycleService
                 room.PasswordSalt,
                 room.PasswordHash,
                 room.EmptySince,
-                room.MaxParticipants);
+                room.MaxParticipants,
+                room.IsLocked);
         }
         catch (Exception ex)
         {
@@ -215,7 +218,8 @@ public sealed class RoomLifecycleService
             IsOwner: isOwner,
             ParticipantCount: room.Participants.Count,
             MaxParticipants: room.MaxParticipants,
-            OwnerName: room.OwnerName);
+            OwnerName: room.OwnerName,
+            IsLocked: room.IsLocked);
     }
 
     internal IReadOnlyList<RoomSummaryView> GetActiveRooms() =>
@@ -269,6 +273,19 @@ public sealed class RoomLifecycleService
                 new JoinRoomResult(
                     JoinRoomStatus.InvalidInput,
                     "Esta sessão foi transferida para outro dispositivo. Entre novamente.",
+                    null),
+                false,
+                false);
+        }
+
+        if (room.IsLocked &&
+            !room.Participants.ContainsKey(guestId) &&
+            !string.Equals(room.OwnerId, guestId, StringComparison.Ordinal))
+        {
+            return new JoinLifecycleOutcome(
+                new JoinRoomResult(
+                    JoinRoomStatus.Locked,
+                    "A sala está bloqueada para novas entradas.",
                     null),
                 false,
                 false);
@@ -481,7 +498,9 @@ public sealed class RoomLifecycleService
                 p.CameraBlocked,
                 p.ScreenBlocked,
                 p.ChatBlocked,
-                p.ScreenAudioBlocked))
+                p.ScreenAudioBlocked,
+                p.HandRaised,
+                p.ConnectionQuality))
             .ToArray();
 
         IReadOnlyList<ChatMessageView> messages = includeMessages
@@ -496,7 +515,9 @@ public sealed class RoomLifecycleService
             room.CreatedAt,
             room.OwnerName,
             participants,
-            messages);
+            messages,
+            room.IsLocked,
+            room.MuteAllRequestedAt);
     }
 
     internal RoomSummaryView ToSummary(RoomState room)
@@ -527,6 +548,18 @@ public sealed class RoomLifecycleService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not persist the empty state for room {RoomCode}.", room.Id);
+        }
+    }
+
+    internal void PersistLocked(RoomState room, DateTimeOffset now)
+    {
+        try
+        {
+            _chatStore.SetRoomLocked(room.Id, room.IsLocked, now);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not persist the lock state for room {RoomCode}.", room.Id);
         }
     }
 

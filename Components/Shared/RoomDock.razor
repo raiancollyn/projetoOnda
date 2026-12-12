@@ -9,6 +9,7 @@
     <div class="dock-controls">
         <button type="button"
                 class="dock-control @(LocalMicOn ? "is-on" : "is-off")"
+                data-shortcut="mic"
                 @onclick="ToggleMicrophoneAsync"
                 disabled="@(!JsReady || ActionPending is not null || !CanUseMic)"
                 aria-pressed="@(LocalMicOn ? "true" : "false")"
@@ -35,6 +36,7 @@
 
         <button type="button"
                 class="dock-control @(LocalCameraOn ? "is-stop" : null)"
+                data-shortcut="camera"
                 @onclick="ToggleCameraAsync"
                 disabled="@(!JsReady || ActionPending is not null || !CanUseCamera)"
                 aria-pressed="@(LocalCameraOn ? "true" : "false")"
@@ -88,8 +90,50 @@
 
         <span class="dock-divider" aria-hidden="true"></span>
 
+        @if (ReactionBarOpen)
+        {
+            <div class="dock-reactions" role="group" aria-label="Enviar reação">
+                @foreach (var emoji in ReactionEmojis)
+                {
+                    <button type="button"
+                            class="dock-reaction"
+                            @onclick="() => SendReactionAsync(emoji)"
+                            aria-label="@($"Reagir com {emoji}")"
+                            title="@emoji">@emoji</button>
+                }
+            </div>
+        }
+
+        <button type="button"
+                class="dock-control dock-reaction-control @(ReactionBarOpen ? "is-active-soft" : null)"
+                @onclick="ToggleReactionsAsync"
+                aria-label="Reagir"
+                aria-expanded="@(ReactionBarOpen ? "true" : "false")"
+                title="Reagir">
+            <span class="dock-control-icon"><Icon Name="sparkles" Size="19" /></span>
+            <span class="dock-control-label">Reagir</span>
+        </button>
+
+        <button type="button"
+                class="dock-control dock-hand-control @(HandRaised ? "is-on" : null)"
+                data-shortcut="hand"
+                @onclick="ToggleHandAsync"
+                aria-pressed="@(HandRaised ? "true" : "false")"
+                aria-label="@(HandRaised ? "Abaixar a mão" : "Levantar a mão")"
+                title="@(HandRaised ? "Abaixar a mão" : "Levantar a mão")">
+            <span class="dock-control-icon">
+                <Icon Name="hand" Size="19" />
+                @if (HandRaised)
+                {
+                    <span class="dock-hand-dot" aria-hidden="true"></span>
+                }
+            </span>
+            <span class="dock-control-label">@(HandRaised ? "Mão levantada" : "Mão")</span>
+        </button>
+
         <button type="button"
                 class="dock-control dock-chat-control @(ShowChat ? "is-active-soft" : null)"
+                data-shortcut="chat"
                 @onclick="OpenChatAsync"
                 aria-label="Abrir chat"
                 title="Abrir chat">
@@ -157,6 +201,9 @@
     [Parameter] public ParticipantView? PipTarget { get; set; }
     [Parameter] public bool PipFollowsActiveSpeaker { get; set; }
     [Parameter] public string GuestId { get; set; } = string.Empty;
+    [Parameter] public bool HandRaised { get; set; }
+    [Parameter] public bool ReactionBarOpen { get; set; }
+    [Parameter] public IReadOnlyList<string> ReactionEmojis { get; set; } = [];
 
     [Parameter] public EventCallback OnToggleMicrophone { get; set; }
     [Parameter] public EventCallback OnToggleCamera { get; set; }
@@ -166,6 +213,9 @@
     [Parameter] public EventCallback OnOpenPeople { get; set; }
     [Parameter] public EventCallback OnTogglePip { get; set; }
     [Parameter] public EventCallback OnRequestExit { get; set; }
+    [Parameter] public EventCallback OnToggleHand { get; set; }
+    [Parameter] public EventCallback OnToggleReactions { get; set; }
+    [Parameter] public EventCallback<string> OnSendReaction { get; set; }
 
     private Task ToggleMicrophoneAsync() => OnToggleMicrophone.InvokeAsync();
     private Task ToggleCameraAsync() => OnToggleCamera.InvokeAsync();
@@ -175,4 +225,7 @@
     private Task OpenPeopleAsync() => OnOpenPeople.InvokeAsync();
     private Task TogglePipAsync() => OnTogglePip.InvokeAsync();
     private Task RequestExitAsync() => OnRequestExit.InvokeAsync();
+    private Task ToggleHandAsync() => OnToggleHand.InvokeAsync();
+    private Task ToggleReactionsAsync() => OnToggleReactions.InvokeAsync();
+    private Task SendReactionAsync(string emoji) => OnSendReaction.InvokeAsync(emoji);
 }

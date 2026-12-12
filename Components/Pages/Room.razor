@@ -38,9 +38,11 @@ else if (!_joined)
 }
 else
 {
-    <div class="room-app">
+    <div class="room-app" data-room-code="@_room!.Id">
+        <p class="visually-hidden" role="status" aria-live="polite">@_liveAnnouncement</p>
         <RoomHeader RoomName="@_room!.Name"
             HasPassword="_room.HasPassword"
+            IsLocked="_room.IsLocked"
             ParticipantCount="@_room.Participants.Count"
             OwnerName="@_room.OwnerName"
             CreatedAt="_room.CreatedAt"
@@ -64,7 +66,9 @@ else
             OnOpenRoomSettings="OpenRoomSettingsFromMenu"
             OnOpenBans="OpenBansFromMenu"
             OnCopyLink="CopyRoomLinkFromMenuAsync"
-            OnShareLink="ShareRoomLinkFromMenuAsync" />
+            OnShareLink="ShareRoomLinkFromMenuAsync"
+            OnToggleLock="ToggleRoomLockAsync"
+            OnMuteAll="MuteAllAsync" />
 <main class="room-main">
             <section class="stage-shell" aria-label="Palco da sala">
                 <RoomStage JsError="@_jsError"
@@ -143,8 +147,24 @@ else
           OnOpenChat="OpenChat"
           OnOpenPeople="OpenPeople"
           OnTogglePip="TogglePipAsync"
-          OnRequestExit="RequestRoomExitAsync" />
+          OnRequestExit="RequestRoomExitAsync"
+          HandRaised="@(_self?.HandRaised == true)"
+          ReactionBarOpen="_reactionBarOpen"
+          ReactionEmojis="RoomService.ReactionEmojis"
+          OnToggleHand="ToggleHandAsync"
+          OnToggleReactions="ToggleReactionBar"
+          OnSendReaction="SendReactionAsync" />
 </section>
+
+        <div class="reaction-layer" aria-hidden="true">
+            @foreach (var reaction in _floatingReactions)
+            {
+                <span class="reaction-float" @key="reaction.Key">
+                    <span class="reaction-emoji">@reaction.Value.Emoji</span>
+                    <span class="reaction-author">@reaction.Value.GuestName</span>
+                </span>
+            }
+        </div>
 
             <button type="button"
                     class="panel-scrim @(_panelOpen ? "is-visible" : null)"
@@ -180,6 +200,7 @@ else
                 @if (_showChat)
                 {
                     <RoomChatPanel @ref="_chatPanel"
+                                   RoomCode="@_room.Id"
                                    Messages="_messages"
                                    Participants="_room.Participants"
                                    SelfId="@Guest.Id"
@@ -187,7 +208,8 @@ else
                                    Sending="_chatSending"
                                    Error="@_chatError"
                                    @bind-Value="_chatDraft"
-                                   OnSend="SendChatAsync" />
+                                   OnSend="SendChatAsync"
+                                   OnPickFile="PickChatFileAsync" />
                 }
                 else
                 {
@@ -373,9 +395,12 @@ else
 
 <RoomSettingsDialog IsOpen="_showRoomSettingsDialog"
                     MaxParticipants="@Rooms.MaxParticipantsPerRoom"
+                    IsLocked="@(_room?.IsLocked == true)"
                     @bind-RoomName="_adminRoomName"
                     @bind-RoomMax="_adminRoomMax"
                     Error="@_adminError"
                     Busy="_adminBusy"
+                    OnToggleLock="ToggleRoomLockAsync"
+                    OnMuteAll="MuteAllAsync"
                     OnSave="SaveRoomSettingsAsync"
                     OnClose="CloseRoomSettingsDialog" />

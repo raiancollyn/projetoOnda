@@ -233,6 +233,65 @@ export async function setCameraQuality(nextQuality) {
     return true;
 }
 
+/**
+ * Resume a qualidade da pior conexão P2P para o servidor. Usa RTT e perda de
+ * pacotes das estatísticas do WebRTC, que existem em todos os navegadores.
+ */
+export async function measureConnectionQuality() {
+    if (!state.peers || state.peers.size === 0) {
+        return "unknown";
+    }
+
+    let worst = "excellent";
+    let measured = false;
+    for (const peer of state.peers.values()) {
+        const pc = peer?.pc;
+        if (!pc || pc.connectionState !== "connected") {
+            continue;
+        }
+
+        try {
+            const stats = await pc.getStats();
+            let rtt = 0;
+            let lost = 0;
+            let received = 0;
+            stats.forEach((entry) => {
+                if (entry.type === "candidate-pair" &&
+                    entry.state === "succeeded" &&
+                    Number.isFinite(entry.currentRoundTripTime)) {
+                    rtt = Math.max(rtt, entry.currentRoundTripTime * 1000);
+                }
+                if (entry.type === "inbound-rtp") {
+                    received += Number(entry.packetsReceived) || 0;
+                    lost += Number(entry.packetsLost) || 0;
+                }
+            });
+
+            if (received === 0 && rtt === 0) {
+                continue;
+            }
+
+            measured = true;
+            const lossPercent = received > 0 ? (lost / (lost + received)) * 100 : 0;
+            let quality = "good";
+            if (rtt > 0 && rtt < 120 && lossPercent < 5) {
+                quality = "excellent";
+            } else if (rtt > 300 || lossPercent > 20) {
+                quality = "poor";
+            }
+
+            const rank = { excellent: 3, good: 2, poor: 1, unknown: 0 };
+            if (rank[quality] < rank[worst]) {
+                worst = quality;
+            }
+        } catch {
+            // A conexão pode ter fechado durante a leitura.
+        }
+    }
+
+    return measured ? worst : "unknown";
+}
+
 export async function setScreenQuality(nextQuality) {
     state.screenQuality = normalizeScreenQuality(nextQuality);
 

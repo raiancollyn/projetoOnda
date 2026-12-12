@@ -9,6 +9,13 @@
                     <Icon Name="@(HasPassword ? "lock" : "globe")" Size="11" />
                     @(HasPassword ? "protegida" : "aberta")
                 </span>
+                @if (IsLocked)
+                {
+                    <span class="room-access-badge room-lock-badge">
+                        <Icon Name="lock" Size="11" />
+                        entrada bloqueada
+                    </span>
+                }
             </div>
             <p>@PeopleCountLabel(ParticipantCount) na sala · por @OwnerName</p>
         </div>
@@ -133,7 +140,21 @@
                             <span class="room-menu-item-icon"><Icon Name="settings" Size="17" /></span>
                             <span class="room-menu-item-copy">
                                 <strong>Configurações da sala</strong>
-                                <small>Nome e limite de participantes</small>
+                                <small>Nome, limite e entrada</small>
+                            </span>
+                        </button>
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="ToggleLockAsync">
+                            <span class="room-menu-item-icon"><Icon Name="@(IsLocked ? "unlock" : "lock")" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>@(IsLocked ? "Liberar entrada" : "Bloquear entrada")</strong>
+                                <small>@(IsLocked ? "Permitir novas pessoas" : "Manter só quem já está")</small>
+                            </span>
+                        </button>
+                        <button type="button" class="room-menu-item" role="menuitem" @onclick="MuteAllAsync">
+                            <span class="room-menu-item-icon"><Icon Name="mic-off" Size="17" /></span>
+                            <span class="room-menu-item-copy">
+                                <strong>Silenciar todos</strong>
+                                <small>Desliga o microfone de todos</small>
                             </span>
                         </button>
                         <button type="button" class="room-menu-item" role="menuitem" @onclick="OpenBansAsync">
@@ -203,6 +224,7 @@
     [Parameter] public bool NativeMedia { get; set; }
     [Parameter] public bool IsSfu { get; set; }
     [Parameter] public bool IsOwner { get; set; }
+    [Parameter] public bool IsLocked { get; set; }
 
     [Parameter] public EventCallback OnBrandNavigate { get; set; }
     [Parameter] public EventCallback OnToggleSettingsMenu { get; set; }
@@ -216,6 +238,8 @@
     [Parameter] public EventCallback OnOpenBans { get; set; }
     [Parameter] public EventCallback OnCopyLink { get; set; }
     [Parameter] public EventCallback OnShareLink { get; set; }
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+    [Parameter] public EventCallback OnMuteAll { get; set; }
 
     private static string PeopleCountLabel(int count) =>
         count == 1 ? "1 pessoa" : $"{count} pessoas";
@@ -232,4 +256,6 @@
     private Task OpenBansAsync() => OnOpenBans.InvokeAsync();
     private Task CopyLinkAsync() => OnCopyLink.InvokeAsync();
     private Task ShareLinkAsync() => OnShareLink.InvokeAsync();
+    private Task ToggleLockAsync() => OnToggleLock.InvokeAsync();
+    private Task MuteAllAsync() => OnMuteAll.InvokeAsync();
 }

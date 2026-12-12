@@ -32,8 +32,9 @@ internal sealed class TestHostEnvironment(string contentRoot) : IHostEnvironment
 internal sealed class OndaTestContext : IDisposable
 {
     private readonly string _directory;
+    private readonly Action<StorageOptions>? _configureStorage;
 
-    public OndaTestContext(int maxParticipants = 8)
+    public OndaTestContext(int maxParticipants = 8, Action<StorageOptions>? configureStorage = null)
     {
         _directory = Path.Combine(Path.GetTempPath(), "onda-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -41,20 +42,24 @@ internal sealed class OndaTestContext : IDisposable
         Clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         Media = new MediaOptions { MaxParticipants = maxParticipants };
         DatabasePath = Path.Combine(_directory, "onda.db");
+        _configureStorage = configureStorage;
         (Rooms, Store) = CreateService();
     }
 
     public FakeTimeProvider Clock { get; }
     public MediaOptions Media { get; }
     public string DatabasePath { get; }
+    public string DirectoryPath => _directory;
     public RoomService Rooms { get; private set; }
     public ChatStore Store { get; private set; }
 
     /// <summary>Novo par RoomService/ChatStore sobre o mesmo banco (simula restart).</summary>
     public (RoomService Rooms, ChatStore Store) CreateService()
     {
+        var storage = new StorageOptions { DatabasePath = DatabasePath };
+        _configureStorage?.Invoke(storage);
         var store = new ChatStore(
-            new StorageOptions { DatabasePath = DatabasePath },
+            storage,
             new TestHostEnvironment(_directory),
             NullLogger<ChatStore>.Instance);
 
@@ -62,7 +67,8 @@ internal sealed class OndaTestContext : IDisposable
             Clock,
             NullLogger<RoomService>.Instance,
             Media,
-            store);
+            store,
+            storage);
 
         return (rooms, store);
     }

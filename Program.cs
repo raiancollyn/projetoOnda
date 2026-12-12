@@ -3,6 +3,7 @@ using Onda.Components;
 using Onda.Models;
 using Onda.Services;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Diagnostics;
@@ -19,6 +20,17 @@ builder.Logging.AddDebug();
 var mediaOptions = builder.Configuration.GetSection("Media").Get<MediaOptions>() ?? new MediaOptions();
 mediaOptions.Normalize();
 var storageOptions = builder.Configuration.GetSection("Storage").Get<StorageOptions>() ?? new StorageOptions();
+var maxAttachmentBytes = storageOptions.Attachments.MaxFileBytes > 0
+    ? storageOptions.Attachments.MaxFileBytes
+    : 1024L * 1024 * 1024;
+const long DefaultRequestBodyLimit = 30L * 1024 * 1024;
+
+// Kestrel recusa corpos grandes antes do endpoint. O limite global fica no
+// maior arquivo aceito; o middleware abaixo reduz todo o resto para 30 MB.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = maxAttachmentBytes + (64 * 1024);
+});
 
 builder.Services.AddSingleton(mediaOptions);
 builder.Services.AddSingleton(storageOptions);
@@ -90,6 +102,19 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+    // Cada arquivo pode chegar a 1 GB; o limite é por IP para não transformar
+    // o endpoint em estação de armazenamento.
+    options.AddPolicy("upload", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 builder.Services.AddHttpClient("github", client =>
 {
@@ -141,6 +166,23 @@ if (!app.Environment.IsDevelopment() &&
 {
     app.UseHttpsRedirection();
 }
+
+// Só o endpoint de anexos aceita corpos grandes; o resto continua limitado a
+// 30 MB para não abrir um caminho fácil de DoS.
+app.Use(async (context, next) =>
+{
+    var sizeFeature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+    if (sizeFeature is { IsReadOnly: false })
+    {
+        var isAttachmentUpload =
+            HttpMethods.IsPost(context.Request.Method) &&
+            context.Request.Path.StartsWithSegments("/api/rooms") &&
+            context.Request.Path.Value?.EndsWith("/attachments", StringComparison.OrdinalIgnoreCase) == true;
+        sizeFeature.MaxRequestBodySize = isAttachmentUpload ? maxAttachmentBytes + (64 * 1024) : DefaultRequestBodyLimit;
+    }
+
+    await next();
+});
 
 app.Use(async (context, next) =>
 {
@@ -375,6 +417,7 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 app.MapPresenceEndpoints(requirePresenceToken);
+app.MapAttachmentEndpoints(maxAttachmentBytes);
 app.MapGet("/health", (ChatStore chatStore) =>
 {
     // O healthcheck só responde 200 quando o SQLite abre e consulta de verdade.

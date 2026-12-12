@@ -3,7 +3,7 @@
 
 <div class="chat-panel" role="tabpanel">
     <div class="chat-scroll" @ref="_scrollRef">
-        <div class="chat-log" role="log" aria-live="polite">
+        <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions">
             @foreach (var message in Messages)
             {
                 if (message.IsSystem)
@@ -27,7 +27,41 @@
                                 <strong>@(isMine ? "Você" : message.SenderName)</strong>
                                 <time>@FormatTime(message.SentAt)</time>
                             </div>
-                            <p>@message.Text</p>
+                            @if (message.Attachment is { } attachment)
+                            {
+                                @if (attachment.IsImage)
+                                {
+                                    <a class="chat-attachment chat-attachment-image"
+                                       href="@AttachmentUrl(attachment)"
+                                       target="_blank"
+                                       rel="noopener">
+                                        <img src="@AttachmentUrl(attachment)"
+                                             alt="@attachment.FileName"
+                                             loading="lazy" />
+                                        <span class="chat-attachment-meta">
+                                            <strong>@attachment.FileName</strong>
+                                            <small>@attachment.SizeLabel</small>
+                                        </span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a class="chat-attachment chat-attachment-file"
+                                       href="@AttachmentUrl(attachment)"
+                                       download="@attachment.FileName">
+                                        <span class="chat-attachment-icon"><Icon Name="file" Size="20" /></span>
+                                        <span class="chat-attachment-meta">
+                                            <strong>@attachment.FileName</strong>
+                                            <small>@attachment.SizeLabel · clique para baixar</small>
+                                        </span>
+                                        <Icon Name="download" Size="17" />
+                                    </a>
+                                }
+                            }
+                            else
+                            {
+                                <p>@message.Text</p>
+                            }
                         </div>
                     </div>
                 }
@@ -44,7 +78,26 @@
         }
     </div>
 
+    <div class="chat-upload" data-chat-upload hidden>
+        <span class="chat-upload-label" data-chat-upload-label>Enviando...</span>
+        <progress max="100" value="0" data-chat-upload-progress></progress>
+    </div>
+
     <form class="chat-composer" @onsubmit="SendAsync" @onsubmit:preventDefault="true">
+        <input type="file"
+               class="visually-hidden"
+               data-chat-file-input
+               data-room-code="@RoomCode"
+               tabindex="-1"
+               aria-hidden="true" />
+        <button type="button"
+                class="chat-attach"
+                disabled="@(!Enabled || Sending)"
+                aria-label="Enviar arquivo"
+                title="Enviar arquivo (até 1 GB)"
+                @onclick="PickFileAsync">
+            <Icon Name="paperclip" Size="18" />
+        </button>
         <label class="visually-hidden" for="chat-input">Mensagem para a sala</label>
         <textarea id="chat-input"
                   class="chat-input"
@@ -75,6 +128,9 @@
 @code {
     private ElementReference _scrollRef;
 
+    [Parameter]
+    public string RoomCode { get; set; } = string.Empty;
+
     [Parameter, EditorRequired]
     public IReadOnlyList<ChatMessageView> Messages { get; set; } = [];
 
@@ -102,7 +158,15 @@
     [Parameter]
     public EventCallback OnSend { get; set; }
 
+    [Parameter]
+    public EventCallback OnPickFile { get; set; }
+
     private bool CanSend => Enabled && !Sending && !string.IsNullOrWhiteSpace(Value);
+
+    private string AttachmentUrl(ChatAttachmentView attachment) =>
+        $"/api/rooms/{RoomCode}/attachments/{attachment.Id}";
+
+    private Task PickFileAsync() => OnPickFile.InvokeAsync();
 
     private bool HasUserMessages => Messages.Any(message => !message.IsSystem);
 

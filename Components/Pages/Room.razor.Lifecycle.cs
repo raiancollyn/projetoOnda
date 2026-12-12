@@ -16,6 +16,7 @@ public partial class Room
         Rooms.RoomChanged += HandleRoomChanged;
         Rooms.ChatChanged += HandleChatChanged;
         Rooms.SignalReceived += HandleSignal;
+        Rooms.ReactionReceived += HandleReaction;
 
         if (!string.IsNullOrWhiteSpace(Handoff))
         {
@@ -254,6 +255,19 @@ public partial class Room
 
         if (_jsReady)
         {
+            if (!_attachmentUploaderReady && _dotNetRef is not null)
+            {
+                _attachmentUploaderReady = true;
+                try
+                {
+                    await JS.InvokeVoidAsync("onda.registerAttachmentUploader", _dotNetRef);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+                {
+                    _attachmentUploaderReady = false;
+                }
+            }
+
             await ReconcilePeersAsync();
             await SyncMediaElementsAsync();
         }
@@ -318,6 +332,7 @@ public partial class Room
         Rooms.RoomChanged -= HandleRoomChanged;
         Rooms.ChatChanged -= HandleChatChanged;
         Rooms.SignalReceived -= HandleSignal;
+        Rooms.ReactionReceived -= HandleReaction;
 
         var preserveNativeCall = _nativeMedia;
         if (_joined && !preserveNativeCall)

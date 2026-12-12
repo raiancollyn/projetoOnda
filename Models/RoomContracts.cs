@@ -17,7 +17,41 @@ public sealed record ParticipantView(
     bool CameraBlocked = false,
     bool ScreenBlocked = false,
     bool ChatBlocked = false,
-    bool ScreenAudioBlocked = false);
+    bool ScreenAudioBlocked = false,
+    bool HandRaised = false,
+    string ConnectionQuality = ConnectionQualityLevels.Unknown);
+
+public static class ConnectionQualityLevels
+{
+    public const string Excellent = "excellent";
+    public const string Good = "good";
+    public const string Poor = "poor";
+    public const string Unknown = "unknown";
+
+    public static string Normalize(string? value) => value switch
+    {
+        Excellent => Excellent,
+        Good => Good,
+        Poor => Poor,
+        _ => Unknown
+    };
+}
+
+public sealed record ChatAttachmentView(
+    string Id,
+    string FileName,
+    long SizeBytes,
+    string ContentType,
+    bool IsImage)
+{
+    public string SizeLabel => SizeBytes switch
+    {
+        >= 1024L * 1024 * 1024 => $"{SizeBytes / (1024d * 1024 * 1024):0.#} GB",
+        >= 1024L * 1024 => $"{SizeBytes / (1024d * 1024):0.#} MB",
+        >= 1024 => $"{SizeBytes / 1024d:0.#} KB",
+        _ => $"{SizeBytes} B"
+    };
+}
 
 public sealed record ChatMessageView(
     string Id,
@@ -25,7 +59,8 @@ public sealed record ChatMessageView(
     string SenderName,
     string Text,
     DateTimeOffset SentAt,
-    bool IsSystem);
+    bool IsSystem,
+    ChatAttachmentView? Attachment = null);
 
 public sealed record RoomView(
     string Id,
@@ -35,7 +70,16 @@ public sealed record RoomView(
     DateTimeOffset CreatedAt,
     string OwnerName,
     IReadOnlyList<ParticipantView> Participants,
-    IReadOnlyList<ChatMessageView> Messages);
+    IReadOnlyList<ChatMessageView> Messages,
+    bool IsLocked = false,
+    DateTimeOffset? MuteAllRequestedAt = null);
+
+public sealed record RoomReactionView(
+    string RoomId,
+    string GuestId,
+    string GuestName,
+    string Emoji,
+    DateTimeOffset SentAt);
 
 public sealed record RoomPersonView(string Name, int ColorIndex, bool Speaking);
 
@@ -58,7 +102,8 @@ public sealed record RoomInfoView(
     bool IsOwner,
     int ParticipantCount,
     int MaxParticipants,
-    string OwnerName);
+    string OwnerName,
+    bool IsLocked = false);
 
 public sealed record RelaySignal(string RoomId, string FromId, string ToId, string Payload);
 
@@ -85,7 +130,8 @@ public enum JoinRoomStatus
     WrongPassword,
     Full,
     InvalidInput,
-    Banned
+    Banned,
+    Locked
 }
 
 public sealed record JoinRoomResult(

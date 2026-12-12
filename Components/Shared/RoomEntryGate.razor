@@ -47,7 +47,17 @@
         </section>
 
         <section class="gate-card">
-            @if (RoomInfo.IsFull)
+            @if (RoomInfo.IsLocked && !RoomInfo.IsOwner)
+            {
+                <span class="gate-card-icon gate-card-icon-warn"><Icon Name="lock" Size="25" /></span>
+                <p class="eyebrow">SALA BLOQUEADA</p>
+                <h2>A entrada está fechada agora.</h2>
+                <p class="gate-card-copy">O administrador bloqueou novas entradas. Quem já está na sala continua conversando; tente atualizar em instantes.</p>
+                <button type="button" class="button button-accent gate-submit" @onclick="RefreshAsync">
+                    <Icon Name="wave" Size="17" /> Atualizar sala
+                </button>
+            }
+            else if (RoomInfo.IsFull)
             {
                 <span class="gate-card-icon gate-card-icon-warn"><Icon Name="users" Size="25" /></span>
                 <p class="eyebrow">SALA COMPLETA</p>

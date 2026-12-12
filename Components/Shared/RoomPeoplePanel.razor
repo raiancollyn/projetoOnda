@@ -37,12 +37,24 @@
                                 {
                                     <span class="people-host" title="Criou esta sala"><Icon Name="crown" Size="11" /></span>
                                 }
+                                @if (person.HandRaised)
+                                {
+                                    <span class="people-hand" title="Mão levantada">
+                                        <Icon Name="hand" Size="12" />
+                                        <span class="visually-hidden">Mão levantada</span>
+                                    </span>
+                                }
                             </span>
                             <span class="people-status @(person.Speaking ? "is-talking" : null) @(IsPunished(person) || person.MicBlocked || person.ChatBlocked ? "is-moderated" : null)">
-                                @StatusText(person)
+                                @(person.HandRaised ? "Mão levantada · " : "")@StatusText(person)
                             </span>
                         </div>
                     </button>
+
+                    <span class="people-quality is-@person.ConnectionQuality"
+                          title="@QualityLabel(person.ConnectionQuality)">
+                        <span class="visually-hidden">Conexão @QualityLabel(person.ConnectionQuality)</span>
+                    </span>
 
                     @if (isSelf)
                     {
@@ -205,6 +217,14 @@
 
     private static string PeopleCountLabel(int count) =>
         count == 1 ? "1 pessoa" : $"{count} pessoas";
+
+    private static string QualityLabel(string quality) => quality switch
+    {
+        ConnectionQualityLevels.Excellent => "excelente",
+        ConnectionQualityLevels.Good => "boa",
+        ConnectionQualityLevels.Poor => "ruim",
+        _ => "desconhecida"
+    };
 
     private Task FocusAsync(string peerId) => OnFocusParticipant.InvokeAsync(peerId);
 

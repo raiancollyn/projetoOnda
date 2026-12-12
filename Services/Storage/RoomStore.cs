@@ -15,18 +15,19 @@ public sealed class RoomStore(SqliteDatabase database)
         string? passwordSalt,
         string? passwordHash,
         DateTimeOffset? emptySince,
-        int maxParticipants)
+        int maxParticipants,
+        bool isLocked = false)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO rooms (
                 id, name, owner_id, owner_name, created_at_ms, last_activity_ms,
-                password_salt, password_hash, empty_since_ms, max_participants
+                password_salt, password_hash, empty_since_ms, max_participants, is_locked
             )
             VALUES (
                 $id, $name, $ownerId, $ownerName, $createdAt, $lastActivity,
-                $passwordSalt, $passwordHash, $emptySince, $maxParticipants
+                $passwordSalt, $passwordHash, $emptySince, $maxParticipants, $isLocked
             );
             """;
         command.Parameters.AddWithValue("$id", id);
@@ -41,6 +42,22 @@ public sealed class RoomStore(SqliteDatabase database)
             "$emptySince",
             emptySince.HasValue ? emptySince.Value.ToUnixTimeMilliseconds() : DBNull.Value);
         command.Parameters.AddWithValue("$maxParticipants", maxParticipants);
+        command.Parameters.AddWithValue("$isLocked", isLocked ? 1 : 0);
+        command.ExecuteNonQuery();
+    }
+
+    public void SetLocked(string roomId, bool locked, DateTimeOffset now)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE rooms
+            SET is_locked = $locked, last_activity_ms = $lastActivity
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$locked", locked ? 1 : 0);
+        command.Parameters.AddWithValue("$lastActivity", now.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$id", roomId);
         command.ExecuteNonQuery();
     }
 
@@ -105,7 +122,7 @@ public sealed class RoomStore(SqliteDatabase database)
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT id, name, owner_id, owner_name, created_at_ms, last_activity_ms,
-                   empty_since_ms, password_salt, password_hash, max_participants
+                   empty_since_ms, password_salt, password_hash, max_participants, is_locked
             FROM rooms
             WHERE id = $id
             LIMIT 1;
@@ -128,7 +145,8 @@ public sealed class RoomStore(SqliteDatabase database)
             reader.IsDBNull(6) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(6)),
             reader.IsDBNull(7) ? null : reader.GetString(7),
             reader.IsDBNull(8) ? null : reader.GetString(8),
-            reader.IsDBNull(9) ? 0 : reader.GetInt32(9));
+            reader.IsDBNull(9) ? 0 : reader.GetInt32(9),
+            !reader.IsDBNull(10) && reader.GetInt32(10) == 1);
     }
 
     public int CountRooms()

@@ -57,6 +57,7 @@ public sealed partial class RoomService
     private readonly TimeProvider _time;
     private readonly ILogger<RoomService> _logger;
     private readonly MediaOptions _media;
+    private readonly StorageOptions _storage;
     private readonly ChatStore _chatStore;
     private readonly RoomPasswordService _passwords;
     private readonly RoomHandoffService _handoffs;
@@ -70,6 +71,7 @@ public sealed partial class RoomService
         ILogger<RoomService> logger,
         MediaOptions media,
         ChatStore chatStore,
+        StorageOptions? storage = null,
         RoomPasswordService? passwords = null,
         RoomHandoffService? handoffs = null,
         RoomPresenceService? presence = null,
@@ -80,6 +82,7 @@ public sealed partial class RoomService
         _time = time;
         _logger = logger;
         _media = media;
+        _storage = storage ?? new StorageOptions();
         _chatStore = chatStore;
         _passwords = passwords ?? new RoomPasswordService(
             chatStore,
@@ -122,4 +125,12 @@ public sealed partial class RoomService
 
     /// <summary>Raised with a routed WebRTC signaling payload.</summary>
     public event Action<RelaySignal>? SignalReceived;
+
+    /// <summary>Reações efêmeras; não são persistidas no chat.</summary>
+    public event Action<RoomReactionView>? ReactionReceived;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim>
+        _attachmentGates = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset _lastAttachmentPrune;
+    private DateTimeOffset _lastIdentityPrune;
 }

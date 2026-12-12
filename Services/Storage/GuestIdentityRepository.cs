@@ -53,4 +53,16 @@ public sealed class GuestIdentityRepository(SqliteDatabase database)
         command.Parameters.AddWithValue("$updatedAt", now.ToUnixTimeMilliseconds());
         command.ExecuteNonQuery();
     }
+
+    public int DeleteOlderThan(DateTimeOffset cutoff)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            DELETE FROM guest_identities
+            WHERE updated_at_ms < $cutoff;
+            """;
+        command.Parameters.AddWithValue("$cutoff", cutoff.ToUnixTimeMilliseconds());
+        return command.ExecuteNonQuery();
+    }
 }

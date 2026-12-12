@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -531,6 +532,99 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         await guest.GotoAsync(host.Url);
         await guest.GetByText("Você foi banido").WaitForAsync(new LocatorWaitForOptions { Timeout = 20_000 });
         await guestContext.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task OwnerCanLockRoomAndMuteAll()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var errors = new List<string>();
+        var consoleErrors = new List<string>();
+        var host = await NewParticipantAsync(browser, errors, consoleErrors);
+        host.SetDefaultTimeout(15_000);
+        await host.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(host, "Sala bloqueio E2E", password: null);
+        await WaitForRoomAsync(host);
+        var roomUrl = host.Url;
+
+        await host.GetByRole(AriaRole.Button, new() { Name = "Configurações da sala" }).ClickAsync();
+        await host.Locator(".room-settings-menu").WaitForAsync();
+        await host.GetByRole(AriaRole.Menuitem, new() { Name = "Configurações da sala" }).ClickAsync();
+
+        var dialog = host.Locator(".admin-settings-form");
+        await dialog.WaitForAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Bloquear" }).ClickAsync();
+        await host.Locator(".room-lock-badge").WaitForAsync();
+
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Silenciar" }).ClickAsync();
+        await host.Locator(".modal-close-button").ClickAsync();
+
+        await OpenChatAsync(host);
+        await host.GetByText("silenciou todos os microfones").WaitForAsync();
+
+        var guestErrors = new List<string>();
+        var guestConsoleErrors = new List<string>();
+        var guest = await NewParticipantAsync(browser, guestErrors, guestConsoleErrors);
+        guest.SetDefaultTimeout(15_000);
+        await guest.GotoAsync(roomUrl);
+        await guest.GetByText("A entrada está fechada agora.").WaitForAsync();
+        Assert.Equal(0, await guest.Locator(".room-app").CountAsync());
+
+        await LeaveRoomAsync(host);
+
+        Assert.Empty(errors);
+        Assert.Empty(guestErrors);
+        Assert.Empty(consoleErrors);
+        Assert.Empty(guestConsoleErrors);
+    }
+
+    [Fact]
+    public async Task ChatUploadHandRaiseAndReaction_Work()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var errors = new List<string>();
+        var consoleErrors = new List<string>();
+        var page = await NewParticipantAsync(browser, errors, consoleErrors);
+        page.SetDefaultTimeout(15_000);
+        await page.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(page, "Sala recursos E2E", password: null);
+        await WaitForRoomAsync(page);
+
+        await OpenChatAsync(page);
+        await page.SetInputFilesAsync("[data-chat-file-input]", new FilePayload
+        {
+            Name = "nota-e2e.txt",
+            MimeType = "text/plain",
+            Buffer = Encoding.UTF8.GetBytes("anexo e2e")
+        });
+
+        var attachment = page.Locator(".chat-attachment-file");
+        await attachment.WaitForAsync();
+        Assert.Contains("nota-e2e.txt", await attachment.InnerTextAsync());
+
+        var href = await attachment.GetAttributeAsync("href");
+        Assert.False(string.IsNullOrWhiteSpace(href));
+        await using var response = await page.Context.APIRequest.GetAsync(app.BaseUrl + href);
+        Assert.True(response.Ok);
+        Assert.Equal("anexo e2e", await response.TextAsync());
+
+        await page.Locator("[data-shortcut='hand']").ClickAsync();
+        await ShowPeopleAsync(page);
+        await page.Locator(".people-hand").WaitForAsync();
+        await page.GetByText("Mão levantada").First.WaitForAsync();
+
+        await page.Locator(".dock-reaction-control").ClickAsync();
+        await page.Locator(".dock-reaction").First.ClickAsync();
+        await page.Locator(".reaction-float").WaitForAsync();
+
+        await LeaveRoomAsync(page);
+
+        Assert.Empty(errors);
+        Assert.Empty(consoleErrors);
     }
 
     private static async Task<IPage> NewParticipantAsync(

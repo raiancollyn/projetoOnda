@@ -117,10 +117,35 @@ export async function initialize(ref, roomCode, guestId, config = {}) {
     return true;
 }
 
+function normalizeConnectionQuality(quality) {
+    switch (String(quality || "").toLowerCase()) {
+        case "excellent":
+            return "excellent";
+        case "good":
+            return "good";
+        case "poor":
+        case "lost":
+            return "poor";
+        default:
+            return "unknown";
+    }
+}
+
 function bindRoomEvents(activeRoom) {    activeRoom.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
     activeRoom.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
     activeRoom.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
     activeRoom.on(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakersChanged);
+    activeRoom.on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+        if (!state.initialized || state.viewerMode) {
+            return;
+        }
+
+        if (participant?.identity !== state.selfId) {
+            return;
+        }
+
+        notify("OnConnectionQuality", normalizeConnectionQuality(quality));
+    });
     ensurePipObserver();
     activeRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
         if (!state.initialized || !state.room) {

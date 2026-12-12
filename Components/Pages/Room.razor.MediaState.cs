@@ -408,6 +408,12 @@ public partial class Room
         var previousIds = initial || _room is null
             ? null
             : _room.Participants.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var previousHands = initial || _room is null
+            ? null
+            : _room.Participants
+                .Where(p => p.HandRaised)
+                .Select(p => p.Id)
+                .ToHashSet(StringComparer.Ordinal);
 
         _room = room;
         _self = room.Participants.FirstOrDefault(p => p.Id == Guest.Id);
@@ -468,16 +474,42 @@ public partial class Room
         if (previousIds is not null)
         {
             var currentIds = room.Participants.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
-            if (currentIds.Except(previousIds).Any(id => id != Guest.Id))
+            var joined = room.Participants
+                .Where(p => p.Id != Guest.Id && !previousIds.Contains(p.Id))
+                .ToArray();
+            var left = previousIds
+                .Where(id => id != Guest.Id && !currentIds.Contains(id))
+                .ToArray();
+
+            if (joined.Length > 0)
             {
                 PlayRoomSound("join");
+                Announce(joined.Length == 1
+                    ? $"{joined[0].Name} entrou na sala."
+                    : $"{joined.Length} pessoas entraram na sala.");
             }
 
-            if (previousIds.Except(currentIds).Any(id => id != Guest.Id))
+            if (left.Length > 0)
             {
                 PlayRoomSound("leave");
+                Announce(left.Length == 1
+                    ? $"{left[0]} saiu da sala."
+                    : $"{left.Length} pessoas saíram da sala.");
+            }
+
+            var raised = room.Participants
+                .Where(p => p.HandRaised && p.Id != Guest.Id &&
+                            previousHands?.Contains(p.Id) != true)
+                .ToArray();
+            if (raised.Length > 0)
+            {
+                Announce(raised.Length == 1
+                    ? $"{raised[0].Name} levantou a mão."
+                    : $"{raised.Length} pessoas levantaram a mão.");
             }
         }
+
+        _ = ApplyMuteAllIfNeededAsync();
 
         if (_self is null)
         {

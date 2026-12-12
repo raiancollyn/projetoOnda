@@ -41,6 +41,11 @@ server {
         proxy_pass http://127.0.0.1:PORTA_DO_APP;
         proxy_intercept_errors on;
 
+        # Anexos do chat: o limite por arquivo é 1 GB. O buffer desligado evita
+        # gravar o arquivo inteiro em disco no nginx antes de encaminhar.
+        client_max_body_size 1024m;
+        proxy_request_buffering off;
+
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $onda_connection_upgrade;

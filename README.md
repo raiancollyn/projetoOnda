@@ -82,6 +82,11 @@ dotnet run --launch-profile sfu
 - **Qualidade da câmera**: perfil separado, com resolução, FPS e bitrate próprios. Alterar a tela não muda a câmera.
 - **Detecção de limites**: a câmera informa `getCapabilities()` (resolução, FPS, lanterna e câmeras) depois da permissão; a tela usa uma estimativa antes da captura e os `getSettings()` reais depois que o usuário escolhe a fonte. As opções são filtradas pelo máximo detectado, com fallback quando o navegador não expõe as capacidades.
 - **Chat em tempo real**: histórico persistido em SQLite, mensagens de sistema, badge de não lidas, Enter para enviar e Shift+Enter para quebrar linha.
+- **Arquivos no chat**: envio de qualquer tipo de arquivo até **1 GB por arquivo**, com prévia de imagens, download autenticado e limite de 5 GB/50 arquivos por sala. O arquivo fica no disco fora do SQLite e é apagado junto com a sala (mesma janela de 30 minutos).
+- **Reações e mão levantada**: reações rápidas com animação e anúncio para leitor de tela; a mão levantada aparece no painel de pessoas e no dock.
+- **Qualidade da conexão**: cada participante reporta excelente/boa/ruim a partir dos eventos do LiveKit ou das estatísticas WebRTC no mesh, com indicador no painel de pessoas.
+- **Controles do administrador**: bloquear a entrada de novas pessoas e silenciar todos os microfones, pelo menu ou pelas configurações da sala.
+- **Acessibilidade**: `aria-live` para entradas, saídas, mãos e anúncios; foco preso nos diálogos; atalhos `M` (microfone), `V` (câmera), `C` (chat) e `H` (mão) fora de campos de texto; `prefers-reduced-motion` respeitado.
 - **Ciclo de vida da sala**: ao clicar em **Sair**, a última pessoa apaga a sala, a senha e todo o histórico. Se a aba for fechada ou recarregada, há uma janela curta de 30 s para reentrar; depois o janitor apaga tudo.
 - **Presença confiável**: heartbeat no servidor e saída imediata via beacon ao fechar a aba.
 - **Interface responsiva**: landing page, gate de senha, sala em duas colunas e painel deslizante no celular.
@@ -92,6 +97,29 @@ dotnet run --launch-profile sfu
   - **egg do app** no Pterodactyl (compila no primeiro boot);
   - **egg do LiveKit** separado no Pterodactyl;
   - opção de LiveKit standalone em container ([`deploy/livekit/`](deploy/livekit/)).
+
+## Armazenamento e retenção
+
+| Configuração | Padrão | Efeito |
+| --- | --- | --- |
+| `Storage__DatabasePath` | `Data/onda.db` | Banco SQLite com salas, mensagens, visitas, banimentos e identidades |
+| `Storage__Attachments__Directory` | `attachments` ao lado do banco | Pasta dos arquivos do chat |
+| `Storage__Attachments__MaxFileBytes` | `1073741824` (1 GB) | Limite por arquivo |
+| `Storage__Attachments__MaxRoomBytes` | `5368709120` (5 GB) | Limite total por sala |
+| `Storage__Attachments__MaxTotalBytes` | `53687091200` (50 GB) | Limite do serviço inteiro, somando todas as salas |
+| `Storage__Attachments__MaxFilesPerRoom` | `50` | Quantidade de arquivos por sala |
+| `Storage__GuestIdentityTtlDays` | `90` | Dias até a identidade anônima ser apagada; `0` desliga |
+
+O proxy precisa aceitar o mesmo limite. O exemplo de nginx já traz
+`client_max_body_size 1024m` e `proxy_request_buffering off`; sem isso o upload
+de 1 GB falha com 413 antes de chegar ao app. Se houver CDN na frente (por
+exemplo, Cloudflare), o plano também precisa permitir 1 GB — o plano gratuito
+do Cloudflare limita o corpo a 100 MB, então mantenha o domínio sem proxy de
+CDN ou use um plano que aceite o tamanho.
+
+Arquivos, mensagens, visitas e banimentos são apagados juntos quando a sala
+vazia expira. O backup do SQLite não inclui a pasta de anexos: para uma cópia
+completa, copie também o diretório de anexos.
 
 ## Qualidade da transmissão
 
@@ -135,6 +163,9 @@ O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o ap
 - reconexão: o convidado fica offline, volta e a sala/presença são restauradas;
 - handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome, inclusive no Onda Desktop instalado e no APK Android;
 - matriz Android: chat, microfone, background/resume e rotação no emulador e no aparelho físico;
+- arquivos no chat: upload, prévia/download autenticado e limite de tamanho;
+- controles do administrador: bloquear a entrada e silenciar todos;
+- reações, mão levantada e qualidade de conexão;
 - fluxo principal em Chromium, Firefox e WebKit;
 - microfone, câmera e compartilhamento de tela no mesh e no LiveKit, com dispositivos falsos;
 - acessibilidade axe nos diálogos do dono (administração de participante, qualidade, notificações, banimentos e configurações).
@@ -322,11 +353,14 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `Services/RoomChatService.cs` | Envio, limites, mensagens de sistema e leitura do chat |
 | `Services/RoomModerationService.cs` | Bloqueios, castigo, expulsão, banimento, dono e avisos |
 | `Services/RoomLifecycleService.cs` | Criação, entrada, saída, renomeação, snapshots e persistência de salas |
+| `Services/RoomService.Interactions.cs` | Reações, mão levantada, qualidade, bloqueio, silenciar todos e anexos |
+| `Services/Storage/AttachmentStore.cs` | Arquivos do chat no disco: escrita, leitura, cotas e limpeza |
+| `AttachmentEndpoints.cs` | Upload streaming e download autenticado dos anexos |
 | `Services/ChatStore.cs` | Fachada da persistência, delegando para os stores de `Services/Storage/` |
 | `Services/Storage/SqliteDatabase.cs` | Arquivo, conexões, esquema, backup e checkpoint do SQLite |
 | `Services/Storage/SchemaMigrations.cs` | Migrações versionadas e idempotentes registradas em `schema_migrations` |
 | `Services/Storage/RoomStore.cs` | Salas, configurações, visitas, expiração e limpeza |
-| `Services/Storage/ChatMessageStore.cs` | Mensagens e limite por sala |
+| `Services/Storage/ChatMessageStore.cs` | Mensagens, anexos e limite por sala |
 | `Services/Storage/RoomAccessStore.cs` | Autorizações de senha por convidado |
 | `Services/Storage/RoomBanStore.cs` | Banimentos por dispositivo |
 | `Services/Storage/GuestIdentityRepository.cs` | Identidade persistida do convidado |
@@ -366,6 +400,7 @@ Blazor Server (UI, circuitos, salas, senhas, chat, presença)
 | `wwwroot/js/site-pip.js` | Orquestração do PiP de vídeo, participante e janela do desktop |
 | `wwwroot/js/site-pip-render.js` | Canvas, avatar, vídeo e moldura desenhados no PiP |
 | `wwwroot/js/site-notifications.js` | Preferências, sons e notificações de chat |
+| `wwwroot/js/site-attachments.js` | Seletor, progresso e upload dos arquivos do chat |
 | `wwwroot/js/site-desktop-capture.js` | Captura de tela via seletor nativo do app desktop |
 | `wwwroot/app.css` | Design system e responsividade |
 | `wwwroot/room-*.css` | Estilos da sala divididos por frame, palco, dock/painel, responsivo, leitura e diálogos |

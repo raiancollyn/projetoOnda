@@ -1,6 +1,8 @@
 /* ---------- Dock ---------- */
 
 .dock {
+    position: relative;
+    z-index: 20;
     flex: 0 0 auto;
     display: flex;
     align-items: center;
@@ -364,3 +366,186 @@ html[data-theme="light"] .dock-signal i {
     font-size: 0.67rem;
 }
 
+
+/* ---------- Reacoes, mao e bloqueio ---------- */
+
+.dock-reactions {
+    position: absolute;
+    bottom: calc(100% + 0.55rem);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid rgba(247, 243, 235, 0.12);
+    border-radius: 999px;
+    background: rgba(5, 15, 12, 0.92);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 30;
+}
+
+.dock-reaction {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.dock-reaction:hover,
+.dock-reaction:focus-visible {
+    background: rgba(247, 243, 235, 0.12);
+    transform: scale(1.12);
+}
+
+.dock-hand-control .dock-control-icon {
+    position: relative;
+}
+
+.dock-hand-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--lime, #c7f36b);
+    box-shadow: 0 0 0 2px rgba(5, 15, 12, 0.7);
+}
+
+.dock-hand-control.is-on .dock-control-label {
+    color: var(--lime, #c7f36b);
+}
+
+.reaction-layer {
+    position: fixed;
+    left: 1.1rem;
+    bottom: 7rem;
+    z-index: 35;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.35rem;
+    pointer-events: none;
+}
+
+.reaction-float {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.22rem 0.6rem 0.22rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(5, 15, 12, 0.78);
+    border: 1px solid rgba(247, 243, 235, 0.12);
+    color: rgba(247, 243, 235, 0.82);
+    font-size: 0.62rem;
+    animation: reaction-float 2.6s ease-out forwards;
+}
+
+.reaction-emoji {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.reaction-author {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@keyframes reaction-float {
+    0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.85);
+    }
+
+    12% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    78% {
+        opacity: 1;
+        transform: translateY(-26px) scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-48px) scale(0.9);
+    }
+}
+
+.room-lock-badge {
+    color: #ffd7a1;
+    border-color: rgba(255, 199, 130, 0.35);
+    background: rgba(122, 75, 24, 0.25);
+}
+
+.admin-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding: 0.7rem 0;
+    border-top: 1px solid rgba(247, 243, 235, 0.08);
+}
+
+.admin-setting-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.admin-setting-copy strong {
+    font-size: 0.72rem;
+    color: rgba(247, 243, 235, 0.92);
+}
+
+.admin-setting-copy small {
+    font-size: 0.6rem;
+    line-height: 1.4;
+    color: rgba(247, 243, 235, 0.48);
+}
+
+.admin-setting-row .button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+html[data-theme="light"] .reaction-float,
+html[data-theme="light"] .dock-reactions {
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ink, #10241d);
+    border-color: rgba(16, 36, 29, 0.14);
+}
+
+html[data-theme="light"] .admin-setting-copy strong {
+    color: rgba(16, 36, 29, 0.9);
+}
+
+html[data-theme="light"] .admin-setting-copy small {
+    color: rgba(16, 36, 29, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reaction-float {
+        animation: none;
+        opacity: 1;
+    }
+
+    .dock-reaction {
+        transition: none;
+    }
+}

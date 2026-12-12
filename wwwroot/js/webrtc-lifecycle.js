@@ -9,7 +9,8 @@ import {
 import {
     normalizeScreenQuality,
     normalizeCameraQuality,
-    buildPeerConnectionConfig
+    buildPeerConnectionConfig,
+    measureConnectionQuality
 } from "./webrtc-quality.js";
 import {
     acquireMicrophone,
@@ -57,6 +58,7 @@ export function initialize(ref, room, guestId, config = {}) {
     setupHeartbeat();
     setupPageLifecycle();
     installGestureUnlock();
+    startQualityReporter();
 
     // Let the room paint before the browser permission prompt appears.
     window.setTimeout(() => {
@@ -70,6 +72,7 @@ export function initialize(ref, room, guestId, config = {}) {
 
 export function disposeRoom() {
     state.initialized = false;
+    stopQualityReporter();
     stopHeartbeat();
     removePageLifecycle();
     removeGestureUnlock();
@@ -122,6 +125,40 @@ export function disposeRoom() {
 /* ------------------------------------------------------------------ */
 /* Presence                                                           */
 /* ------------------------------------------------------------------ */
+
+let qualityTimer = null;
+let lastQuality = "";
+
+function startQualityReporter() {
+    stopQualityReporter();
+    lastQuality = "";
+    qualityTimer = window.setInterval(async () => {
+        if (!state.initialized || !state.dotnetRef) {
+            return;
+        }
+
+        const quality = await measureConnectionQuality();
+        if (quality === lastQuality) {
+            return;
+        }
+
+        lastQuality = quality;
+        state.dotnetRef
+            .invokeMethodAsync("OnConnectionQuality", quality)
+            .catch(() => {
+                // O circuito pode ter caído.
+            });
+    }, 8000);
+}
+
+function stopQualityReporter() {
+    if (qualityTimer) {
+        window.clearInterval(qualityTimer);
+        qualityTimer = null;
+    }
+
+    lastQuality = "";
+}
 
 function setupHeartbeat() {
     stopHeartbeat();

@@ -318,6 +318,45 @@
         }
     });
 
+    // Atalhos da sala: M microfone, V câmera, C chat, H mão levantada.
+    document.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.isComposing) {
+            return;
+        }
+
+        const target = event.target;
+        if (target instanceof HTMLElement &&
+            (target.isContentEditable ||
+                target.matches("input, textarea, select"))) {
+            return;
+        }
+
+        if (document.querySelector(".modal-backdrop")) {
+            return;
+        }
+
+        const shortcuts = {
+            m: "mic",
+            v: "camera",
+            c: "chat",
+            h: "hand"
+        };
+        const shortcut = shortcuts[String(event.key || "").toLowerCase()];
+        if (!shortcut) {
+            return;
+        }
+
+        const control = document.querySelector(`[data-shortcut="${shortcut}"]`);
+        if (control instanceof HTMLButtonElement && !control.disabled) {
+            event.preventDefault();
+            control.click();
+        }
+    });
+
     async function copyText(text) {
         if (typeof text !== "string" || text.length === 0) {
             return false;
@@ -1047,6 +1086,8 @@
         getNativeAudioDevices: Onda.getNativeAudioDevices,
         selectNativeAudioDevice: Onda.selectNativeAudioDevice,
         getNativeOutputVolume: Onda.getNativeOutputVolume,
-        setNativeOutputVolume: Onda.setNativeOutputVolume
+        setNativeOutputVolume: Onda.setNativeOutputVolume,
+        registerAttachmentUploader: Onda.registerAttachmentUploader,
+        openChatFilePicker: Onda.openChatFilePicker
     });
 })();

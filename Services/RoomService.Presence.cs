@@ -313,6 +313,8 @@ public sealed partial class RoomService
             foreach (var roomId in expired)
             {
                 _lifecycle.Remove(roomId);
+                _chatStore.DeleteRoomAttachmentFiles(roomId);
+                _attachmentGates.TryRemove(roomId, out _);
             }
 
             if (expired.Count > 0)
@@ -321,6 +323,34 @@ public sealed partial class RoomService
             }
 
             _passwords.PruneFailures(now);
+
+            if (now - _lastAttachmentPrune > TimeSpan.FromHours(6))
+            {
+                _lastAttachmentPrune = now;
+                try
+                {
+                    _chatStore.PruneAttachmentStorage(now - TimeSpan.FromHours(1));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not prune attachment storage.");
+                }
+            }
+
+            if (_storage.GuestIdentityTtlDays > 0 &&
+                now - _lastIdentityPrune > TimeSpan.FromHours(6))
+            {
+                _lastIdentityPrune = now;
+                try
+                {
+                    _chatStore.DeleteGuestIdentitiesOlderThan(
+                        now - TimeSpan.FromDays(_storage.GuestIdentityTtlDays));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Could not prune old guest identities.");
+                }
+            }
         }
 
         foreach (var roomId in changedRooms)

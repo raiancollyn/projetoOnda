@@ -102,6 +102,77 @@ public sealed class RoomChatService
         return new ChatSendResult(ChatSendStatus.Sent, null);
     }
 
+    /// <summary>
+    /// Publica o anexo já gravado no disco como mensagem do chat. O chamador
+    /// deve descartar o arquivo quando o resultado não for <see cref="ChatSendStatus.Sent"/>.
+    /// </summary>
+    internal ChatSendResult TrySendAttachment(
+        RoomState room,
+        string guestId,
+        PendingAttachment pending,
+        DateTimeOffset now,
+        out string? messageId)
+    {
+        messageId = null;
+        if (!room.Participants.TryGetValue(guestId, out var participant))
+        {
+            return new ChatSendResult(ChatSendStatus.Rejected, "Você não está mais nesta sala.");
+        }
+
+        if (participant.ChatBlocked)
+        {
+            return new ChatSendResult(
+                ChatSendStatus.Rejected,
+                "O administrador bloqueou o chat para você.");
+        }
+
+        if (now - participant.ChatWindowStart >= TimeSpan.FromSeconds(WindowSeconds))
+        {
+            participant.ChatWindowStart = now;
+            participant.ChatWindowCount = 0;
+        }
+
+        if (participant.ChatWindowCount >= WindowLimit)
+        {
+            return new ChatSendResult(
+                ChatSendStatus.Rejected,
+                "Você está enviando arquivos rápido demais. Aguarde alguns segundos.");
+        }
+
+        var attachment = new ChatAttachmentView(
+            pending.Id,
+            pending.FileName,
+            pending.SizeBytes,
+            pending.ContentType,
+            pending.IsImage);
+
+        try
+        {
+            messageId = _chatStore.AppendMessage(
+                room.Id,
+                participant.Id,
+                participant.Name,
+                pending.FileName,
+                now,
+                isSystem: false,
+                MaxStoredMessages,
+                attachment);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not persist an attachment message for room {RoomCode}.", room.Id);
+            return new ChatSendResult(
+                ChatSendStatus.Rejected,
+                "Não foi possível salvar o arquivo. Tente novamente.");
+        }
+
+        participant.ChatWindowCount++;
+        participant.LastMessageAt = now;
+        participant.LastSeen = now;
+        room.LastActivityAt = now;
+        return new ChatSendResult(ChatSendStatus.Sent, null);
+    }
+
     public IReadOnlyList<ChatMessageView> GetMessages(string roomId)
     {
         try

@@ -19,8 +19,13 @@ public sealed class ChatStore
     private readonly RoomAccessStore _access;
     private readonly RoomBanStore _bans;
     private readonly GuestIdentityRepository _identities;
+    private readonly AttachmentStore _attachments;
 
-    public ChatStore(StorageOptions options, IHostEnvironment environment, ILogger<ChatStore> logger)
+    public ChatStore(
+        StorageOptions options,
+        IHostEnvironment environment,
+        ILogger<ChatStore> logger,
+        ILogger<AttachmentStore>? attachmentsLogger = null)
     {
         _database = new SqliteDatabase(options, environment, logger);
         _rooms = new RoomStore(_database);
@@ -28,6 +33,12 @@ public sealed class ChatStore
         _access = new RoomAccessStore(_database);
         _bans = new RoomBanStore(_database);
         _identities = new GuestIdentityRepository(_database);
+        _attachments = new AttachmentStore(
+            _database,
+            options,
+            environment,
+            attachmentsLogger
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<AttachmentStore>.Instance);
     }
 
     public string DatabasePath => _database.DatabasePath;
@@ -46,7 +57,8 @@ public sealed class ChatStore
         string? passwordSalt,
         string? passwordHash,
         DateTimeOffset? emptySince,
-        int maxParticipants) =>
+        int maxParticipants,
+        bool isLocked = false) =>
         _rooms.InsertRoom(
             id,
             name,
@@ -56,7 +68,8 @@ public sealed class ChatStore
             passwordSalt,
             passwordHash,
             emptySince,
-            maxParticipants);
+            maxParticipants,
+            isLocked);
 
     public void UpdateOwnerName(string roomId, string ownerName, DateTimeOffset now) =>
         _rooms.UpdateOwnerName(roomId, ownerName, now);
@@ -70,6 +83,9 @@ public sealed class ChatStore
         int maxParticipants,
         DateTimeOffset now) =>
         _rooms.UpdateRoomSettings(roomId, name, maxParticipants, now);
+
+    public void SetRoomLocked(string roomId, bool locked, DateTimeOffset now) =>
+        _rooms.SetLocked(roomId, locked, now);
 
     public PersistedRoom? GetRoom(string roomId) => _rooms.GetRoom(roomId);
 
@@ -114,15 +130,76 @@ public sealed class ChatStore
     public int DeleteRoomAccessOlderThan(DateTimeOffset cutoff) =>
         _access.DeleteRoomAccessOlderThan(cutoff);
 
-    public void AppendMessage(
+    public string AppendMessage(
         string roomId,
         string? senderId,
         string senderName,
         string body,
         DateTimeOffset sentAt,
         bool isSystem,
-        int maxMessages) =>
-        _messages.AppendMessage(roomId, senderId, senderName, body, sentAt, isSystem, maxMessages);
+        int maxMessages,
+        ChatAttachmentView? attachment = null)
+    {
+        var result = _messages.AppendMessage(
+            roomId,
+            senderId,
+            senderName,
+            body,
+            sentAt,
+            isSystem,
+            maxMessages,
+            attachment);
+
+        foreach (var attachmentId in result.RemovedAttachmentIds)
+        {
+            _attachments.Delete(roomId, attachmentId);
+        }
+
+        return result.MessageId;
+    }
+
+    public Task<PendingAttachment> WriteAttachmentAsync(
+        string roomId,
+        string fileName,
+        string contentType,
+        long declaredLength,
+        Stream body,
+        CancellationToken cancellationToken) =>
+        _attachments.WriteAsync(
+            roomId,
+            fileName,
+            contentType,
+            declaredLength,
+            body,
+            cancellationToken);
+
+    public StoredAttachment? GetAttachment(string roomId, string attachmentId) =>
+        _attachments.Get(roomId, attachmentId);
+
+    public string GetAttachmentPath(string roomId, string attachmentId) =>
+        _attachments.GetFilePath(roomId, attachmentId);
+
+    public (long Bytes, int Count) GetAttachmentUsage(string roomId) =>
+        _attachments.GetRoomUsage(roomId);
+
+    public void DiscardAttachment(PendingAttachment pending) => _attachments.Discard(pending);
+
+    public bool DeleteAttachment(string roomId, string attachmentId) =>
+        _attachments.Delete(roomId, attachmentId);
+
+    public void DeleteRoomAttachmentFiles(string roomId) => _attachments.DeleteRoomFiles(roomId);
+
+    public void PruneAttachmentStorage(DateTimeOffset cutoff) => _attachments.PruneOrphans(cutoff);
+
+    public long MaxAttachmentBytes => _attachments.MaxFileBytes;
+
+    public long MaxRoomAttachmentBytes => _attachments.MaxRoomBytes;
+
+    public long MaxTotalAttachmentBytes => _attachments.MaxTotalBytes;
+
+    public long GetTotalAttachmentUsage() => _attachments.GetTotalUsage();
+
+    public int MaxRoomAttachments => _attachments.MaxFilesPerRoom;
 
     public IReadOnlyList<ChatMessageView> GetRecentMessages(string roomId, int maxMessages) =>
         _messages.GetRecentMessages(roomId, maxMessages);
@@ -155,4 +232,7 @@ public sealed class ChatStore
         int avatarTone,
         DateTimeOffset now) =>
         _identities.UpsertGuestIdentity(tokenHash, guestId, name, avatarTone, now);
+
+    public int DeleteGuestIdentitiesOlderThan(DateTimeOffset cutoff) =>
+        _identities.DeleteOlderThan(cutoff);
 }

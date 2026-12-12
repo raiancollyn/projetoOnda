@@ -1,3 +1,5 @@
+using Onda.Models;
+
 namespace Onda.Services;
 
 /// <summary>
@@ -16,6 +18,8 @@ internal sealed class RoomState
     public string? PasswordSalt { get; init; }
     public string? PasswordHash { get; init; }
     public int MaxParticipants { get; set; } = 2;
+    public bool IsLocked { get; set; }
+    public DateTimeOffset? MuteAllRequestedAt { get; set; }
     public bool HasPassword => !string.IsNullOrEmpty(PasswordHash);
     public Dictionary<string, ParticipantState> Participants { get; } = new(StringComparer.Ordinal);
     public HashSet<string> RevokedGuestIds { get; } = new(StringComparer.Ordinal);
@@ -51,4 +55,9 @@ internal sealed class ParticipantState
     public bool ChatBlocked { get; set; }
     public bool ScreenAudioBlocked { get; set; }
     public DateTimeOffset? PunishedUntil { get; set; }
+    public bool HandRaised { get; set; }
+    public string ConnectionQuality { get; set; } = ConnectionQualityLevels.Unknown;
+    public DateTimeOffset LastReactionAt { get; set; }
+    public DateTimeOffset ReactionWindowStart { get; set; }
+    public int ReactionWindowCount { get; set; }
 }

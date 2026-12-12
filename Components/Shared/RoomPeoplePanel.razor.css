@@ -445,3 +445,45 @@
         color: rgba(247, 243, 235, 0.66);
     }
 }
+
+/* ---------- Mao levantada e qualidade ---------- */
+
+.people-hand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 50%;
+    background: rgba(205, 242, 124, 0.16);
+    color: #d9ff8f;
+}
+
+.people-quality {
+    flex: 0 0 auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-left: 0.1rem;
+    border-radius: 50%;
+    background: rgba(247, 243, 235, 0.22);
+}
+
+.people-quality.is-excellent {
+    background: #8fe388;
+    box-shadow: 0 0 0 2px rgba(143, 227, 136, 0.18);
+}
+
+.people-quality.is-good {
+    background: #f4d06f;
+    box-shadow: 0 0 0 2px rgba(244, 208, 111, 0.16);
+}
+
+.people-quality.is-poor {
+    background: #ff8f7a;
+    box-shadow: 0 0 0 2px rgba(255, 143, 122, 0.18);
+}
+
+html[data-theme="light"] .people-hand {
+    background: rgba(74, 112, 24, 0.16);
+    color: #476b12;
+}

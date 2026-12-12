@@ -15,4 +15,14 @@ public sealed record PersistedRoom(
     DateTimeOffset? EmptySince,
     string? PasswordSalt,
     string? PasswordHash,
-    int MaxParticipants);
+    int MaxParticipants,
+    bool IsLocked = false);
+
+public sealed record StoredAttachment(
+    string Id,
+    string RoomId,
+    string MessageId,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    DateTimeOffset CreatedAt);
