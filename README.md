@@ -133,7 +133,7 @@ O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o ap
 - provider LiveKit real: inicialização, room conectada, microfone, câmera, tela, segundo participante e chat;
 - moderação: expulsão, banimento com bloqueio de reentrada e transferência de administração;
 - reconexão: o convidado fica offline, volta e a sala/presença são restauradas;
-- handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome;
+- handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome, inclusive no Onda Desktop instalado e no APK Android;
 - fluxo principal em Chromium, Firefox e WebKit;
 - microfone, câmera e compartilhamento de tela no mesh e no LiveKit, com dispositivos falsos;
 - acessibilidade axe nos diálogos do dono (administração de participante, qualidade, notificações, banimentos e configurações).
@@ -164,6 +164,27 @@ powershell -ExecutionPolicy Bypass -File Onda.E2E\bin\Debug\net10.0\playwright.p
 $env:ONDA_E2E_CROSS_BROWSER = "1"
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build
 ```
+
+### Handoff com os apps reais
+
+O handoff no **Onda Desktop instalado** roda só no Windows e exige o app fechado:
+
+```powershell
+$env:ONDA_DESKTOP_EXE = "$env:LOCALAPPDATA\Programs\onda-desktop\Onda.exe"
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter HandoffOpensInstalledDesktopApp
+```
+
+O teste abre uma sala com senha no navegador, gera o link `onda://...` e inicia o `Onda.exe` com depuração remota. Ele confirma que o app entra sem o gate e mantém o nome. Ao terminar, encerra o processo.
+
+O handoff no **Android** exige o APK instalado e um device/emulador autorizado:
+
+```powershell
+$env:ONDA_ANDROID_SERIAL = "emulator-5556"
+$env:ONDA_ADB_EXE = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter HandoffOpensRoomInAndroidApp
+```
+
+Ele cria uma sala com senha em produção, dispara o deep link `onda://sala/...` e confere no `uiautomator` que a sala abriu sem pedir senha. Um aparelho físico precisa aceitar o diálogo de autorização USB do adb antes.
 
 O teste de carga é manual e não roda no CI por padrão. Ele cria uma sala, entra com N convidados, valida a presença e troca mensagens:
 
