@@ -134,6 +134,7 @@ O smoke test de interface fica em `Onda.E2E` (Playwright + xUnit). Ele sobe o ap
 - moderação: expulsão, banimento com bloqueio de reentrada e transferência de administração;
 - reconexão: o convidado fica offline, volta e a sala/presença são restauradas;
 - handoff: o token do app desktop abre a sala sem pedir a senha e mantém o nome, inclusive no Onda Desktop instalado e no APK Android;
+- matriz Android: chat, microfone, background/resume e rotação no emulador e no aparelho físico;
 - fluxo principal em Chromium, Firefox e WebKit;
 - microfone, câmera e compartilhamento de tela no mesh e no LiveKit, com dispositivos falsos;
 - acessibilidade axe nos diálogos do dono (administração de participante, qualidade, notificações, banimentos e configurações).
@@ -174,7 +175,9 @@ $env:ONDA_DESKTOP_EXE = "$env:LOCALAPPDATA\Programs\onda-desktop\Onda.exe"
 dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter HandoffOpensInstalledDesktopApp
 ```
 
-O teste abre uma sala com senha no navegador, gera o link `onda://...` e inicia o `Onda.exe` com depuração remota. Ele confirma que o app entra sem o gate e mantém o nome. Ao terminar, encerra o processo.
+O teste abre uma sala com senha no navegador, gera o link `onda://...` e inicia o `Onda.exe` com depuração remota. Ele confirma que o app entra sem o gate, mantém o nome e envia uma mensagem no chat. Ao terminar, encerra o processo.
+
+O teste Android realiza de verdade handoff, chat, microfone, background/resume e rotação. O Windows testa handoff e chat no app instalado. Captura de tela nativa, PiP e auto-update ainda exigem interação com seletores/updater do sistema e permanecem manuais.
 
 O handoff no **Android** exige o APK instalado e um device/emulador autorizado:
 
@@ -185,6 +188,14 @@ dotnet test Onda.E2E\Onda.E2E.csproj -c Debug --no-build --filter HandoffOpensRo
 ```
 
 Ele cria uma sala com senha em produção, dispara o deep link `onda://sala/...` e confere no `uiautomator` que a sala abriu sem pedir senha. Um aparelho físico precisa aceitar o diálogo de autorização USB do adb antes.
+
+A matriz funcional roda com:
+
+```powershell
+dotnet test Onda.E2E\Onda.E2E.csproj --filter AndroidRoom_SupportsChatMicBackgroundAndRotation
+```
+
+Ela valida chat, microfone, ida para background/volta e rotação. No emulador o chat é obrigatório; no físico, se a UI do WebView não expuser o campo, o teste continua com os demais itens.
 
 O teste de carga é manual e não roda no CI por padrão. Ele cria uma sala, entra com N convidados, valida a presença e troca mensagens:
 

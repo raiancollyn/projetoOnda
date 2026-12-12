@@ -94,6 +94,13 @@ public sealed class DesktopHandoffTests(OndaAppFixture app) : IClassFixture<Onda
                 .Trim();
             Assert.Equal(hostName, desktopName);
             Assert.Equal(0, await roomPage.Locator(".gate-password").CountAsync());
+
+            await roomPage.GetByRole(AriaRole.Button, new() { Name = "Abrir chat" }).First.ClickAsync();
+            var chatInput = roomPage.Locator("#chat-input");
+            await chatInput.WaitForAsync();
+            await chatInput.FillAsync("Ola do Onda Desktop");
+            await chatInput.PressAsync("Enter");
+            await roomPage.GetByText("Ola do Onda Desktop").WaitForAsync();
         }
         finally
         {
