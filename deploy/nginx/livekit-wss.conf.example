@@ -28,6 +28,9 @@ server {
     ssl_certificate     /etc/letsencrypt/live/livekit.seudominio.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/livekit.seudominio.com/privkey.pem;
 
+    # HSTS de 1 ano para o subdominio da sinalizacao.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     # A sinalização do LiveKit é WebSocket. A mídia NÃO passa por aqui:
     # RTC/TCP e RTC/UDP vão direto para as portas alocadas no Pterodactyl.
     location / {

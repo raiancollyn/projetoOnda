@@ -94,6 +94,7 @@ dotnet run --launch-profile sfu
 - **Deploy**:
   - [`Dockerfile`](Dockerfile) e [`deploy/docker-compose.yml`](deploy/docker-compose.yml) com app + LiveKit + Coturn;
   - overlay de TLS com Caddy;
+  - **HSTS de 1 ano** (`max-age=31536000`) no app, no Nginx e no Caddy;
   - **egg do app** no Pterodactyl (compila no primeiro boot);
   - **egg do LiveKit** separado no Pterodactyl;
   - opção de LiveKit standalone em container ([`deploy/livekit/`](deploy/livekit/)).

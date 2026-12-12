@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Onda.Tests;
 
-public sealed class OndaWebFactory : WebApplicationFactory<Program>
+public class OndaWebFactory : WebApplicationFactory<Program>
 {
     private readonly string _databasePath = Path.Combine(
         Path.GetTempPath(),
@@ -32,6 +32,16 @@ public sealed class OndaWebFactory : WebApplicationFactory<Program>
         }
 
         return directory?.FullName ?? AppContext.BaseDirectory;
+    }
+}
+
+/// <summary>Roda o app como produção para validar headers que só existem lá.</summary>
+public sealed class ProductionOndaWebFactory : OndaWebFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseEnvironment("Production");
     }
 }
 
@@ -71,6 +81,23 @@ public sealed class WebSecurityTests(OndaWebFactory factory) : IClassFixture<Ond
 
         // Em Development a política é aplicada, não apenas reportada.
         Assert.False(response.Headers.Contains("Content-Security-Policy-Report-Only"));
+    }
+
+    [Fact]
+    public async Task Production_SendsHstsForOneYear()
+    {
+        using var production = new ProductionOndaWebFactory();
+        using var client = production.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://onda.test")
+        });
+
+        using var response = await client.GetAsync("/health");
+
+        Assert.True(response.IsSuccessStatusCode);
+        Assert.Equal(
+            "max-age=31536000",
+            response.Headers.GetValues("Strict-Transport-Security").Single());
     }
 
     [Fact]

@@ -38,6 +38,20 @@ Assim, durante um deploy, o usuário vê a página **O Onda está voltando** com
 botão **Tentar novamente**, em vez do 502 padrão do Nginx. O
 `proxy_intercept_errors on` também cobre respostas 502 vindas do próprio upstream.
 
+## HSTS de 1 ano
+
+O exemplo envia:
+
+```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
+```
+
+e esconde o mesmo header vindo do app com `proxy_hide_header`, para não sair
+duplicado. Um ano é o valor pedido; `includeSubDomains` e `preload` ficam de
+fora de propósito. Só adicione os dois depois de confirmar que **todos** os
+subdomínios do domínio já respondem em HTTPS, porque o navegador passa a
+recusar HTTP neles por um ano (e o `preload` é difícil de reverter).
+
 Ative o site:
 
 ```bash

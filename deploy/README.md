@@ -57,6 +57,10 @@ docker compose \
 
 O acesso deve ser feito em `https://ONDA_DOMAIN`.
 
+O Caddy envia `Strict-Transport-Security: max-age=31536000` (HSTS de 1 ano).
+`includeSubDomains`/`preload` ficam desligados por padrão; só ative depois de
+confirmar que todos os subdomínios já funcionam em HTTPS.
+
 ### 3. Firewall
 
 Abra (UDP e TCP conforme indicado):

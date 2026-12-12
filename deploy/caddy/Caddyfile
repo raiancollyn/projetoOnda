@@ -1,5 +1,10 @@
 {$ONDA_DOMAIN} {
     encode zstd gzip
+
+    # HSTS de 1 ano. Só use "includeSubDomains" depois de confirmar que todos
+    # os subdomínios já funcionam em HTTPS.
+    header Strict-Transport-Security "max-age=31536000"
+
     reverse_proxy onda:8080
 }
 

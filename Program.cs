@@ -32,6 +32,15 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = maxAttachmentBytes + (64 * 1024);
 });
 
+builder.Services.AddHsts(options =>
+{
+    // Um ano. includeSubDomains/preload ficam desligados por padrão: só ative
+    // depois de confirmar que todos os subdomínios já funcionam em HTTPS.
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = false;
+    options.Preload = false;
+});
+
 builder.Services.AddSingleton(mediaOptions);
 builder.Services.AddSingleton(storageOptions);
 builder.Services.AddSingleton<ChatStore>();

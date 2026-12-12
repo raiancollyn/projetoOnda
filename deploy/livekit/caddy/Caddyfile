@@ -1,3 +1,6 @@
 {$LIVEKIT_DOMAIN} {
+    # HSTS de 1 ano para a sinalizacao WebSocket.
+    header Strict-Transport-Security "max-age=31536000"
+
     reverse_proxy livekit:7880
 }

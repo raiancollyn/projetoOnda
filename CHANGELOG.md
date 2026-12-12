@@ -24,6 +24,8 @@ versionamento semântico quando publica apps.
 
 - Mensagens de chat agora suportam anexos, mantendo o limite de armazenamento
   por sala.
+- HSTS passou de 30 dias para 1 ano (`max-age=31536000`) no app, no Nginx e no
+  Caddy.
 
 ## [0.2.19] - 2026-12-05
 
