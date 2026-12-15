@@ -88,6 +88,7 @@ public static class AttachmentEndpoints
         endpoints.MapGet("/api/rooms/{code}/attachments/{attachmentId}", (
             string code,
             string attachmentId,
+            HttpContext context,
             GuestSession guest,
             RoomService rooms) =>
         {
@@ -97,17 +98,26 @@ public static class AttachmentEndpoints
                 return Error(StatusCodes.Status404NotFound, "Arquivo não encontrado.");
             }
 
-            var inline = AttachmentStore.CanRenderInline(file.ContentType);
-            return inline
-                ? Results.File(
+            // Imagens continuam inline por padrão (prévia do chat). Áudio, vídeo,
+            // PDF e texto só ficam inline com ?inline=1 e se o tipo for permitido;
+            // qualquer outro arquivo (ou sem ?inline=1) é sempre download.
+            var inline = context.Request.Query["inline"].ToString();
+            var wantsInline = string.Equals(inline, "1", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(inline, "true", StringComparison.OrdinalIgnoreCase);
+            var canPreview = wantsInline && AttachmentStore.CanPreviewInline(file.ContentType);
+            if (AttachmentStore.CanRenderInline(file.ContentType) || canPreview)
+            {
+                return Results.File(
                     file.FilePath,
-                    file.ContentType,
-                    enableRangeProcessing: true)
-                : Results.File(
-                    file.FilePath,
-                    file.ContentType,
-                    fileDownloadName: file.FileName,
+                    AttachmentStore.GetPreviewContentType(file.ContentType),
                     enableRangeProcessing: true);
+            }
+
+            return Results.File(
+                file.FilePath,
+                file.ContentType,
+                fileDownloadName: file.FileName,
+                enableRangeProcessing: true);
         }).AllowAnonymous();
 
         return endpoints;

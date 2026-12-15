@@ -21,8 +21,75 @@ public sealed partial class AttachmentStore
         "image/jpeg",
         "image/gif",
         "image/webp",
-        "image/avif"
+        "image/avif",
+        "image/bmp"
     };
+
+    private static readonly HashSet<string> PreviewAudioTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/aac",
+        "audio/ogg",
+        "audio/wav",
+        "audio/webm",
+        "audio/flac",
+        "audio/opus"
+    };
+
+    private static readonly HashSet<string> PreviewVideoTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "video/mp4",
+        "video/webm",
+        "video/ogg",
+        "video/quicktime"
+    };
+
+    private static readonly HashSet<string> PreviewTextTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "text/plain",
+        "text/csv",
+        "text/markdown",
+        "text/xml",
+        "application/json"
+    };
+
+    private static readonly HashSet<string> PreviewPdfTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/pdf"
+    };
+
+    // Usado apenas quando o navegador não informa um tipo útil (application/octet-stream).
+    private static readonly Dictionary<string, string> ExtensionContentTypes =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".png"] = "image/png",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".gif"] = "image/gif",
+            [".webp"] = "image/webp",
+            [".avif"] = "image/avif",
+            [".bmp"] = "image/bmp",
+            [".mp3"] = "audio/mpeg",
+            [".wav"] = "audio/wav",
+            [".ogg"] = "audio/ogg",
+            [".m4a"] = "audio/mp4",
+            [".aac"] = "audio/aac",
+            [".flac"] = "audio/flac",
+            [".opus"] = "audio/opus",
+            [".mp4"] = "video/mp4",
+            [".m4v"] = "video/mp4",
+            [".webm"] = "video/webm",
+            [".ogv"] = "video/ogg",
+            [".mov"] = "video/quicktime",
+            [".pdf"] = "application/pdf",
+            [".txt"] = "text/plain",
+            [".log"] = "text/plain",
+            [".csv"] = "text/csv",
+            [".md"] = "text/markdown",
+            [".json"] = "application/json",
+            [".xml"] = "text/xml"
+        };
 
     private readonly SqliteDatabase _database;
     private readonly AttachmentOptions _options;
@@ -76,16 +143,47 @@ public sealed partial class AttachmentStore
         return cleaned.Length <= 160 ? cleaned : cleaned[..160];
     }
 
-    public static string NormalizeContentType(string? raw)
+    public static string NormalizeContentType(string? raw, string? fileName = null)
     {
         var value = (raw ?? string.Empty).Trim().ToLowerInvariant();
-        return ContentTypePattern().IsMatch(value) && value.Length <= 120
+        var normalized = ContentTypePattern().IsMatch(value) && value.Length <= 120
             ? value
             : "application/octet-stream";
+
+        if (normalized == "application/octet-stream" &&
+            !string.IsNullOrWhiteSpace(fileName))
+        {
+            var extension = Path.GetExtension(fileName);
+            if (!string.IsNullOrEmpty(extension) &&
+                ExtensionContentTypes.TryGetValue(extension, out var inferred))
+            {
+                return inferred;
+            }
+        }
+
+        return normalized;
     }
 
+    /// <summary>Imagens seguras para exibir inline na própria mensagem do chat.</summary>
     public static bool CanRenderInline(string contentType) =>
         InlineImageTypes.Contains(contentType);
+
+    /// <summary>
+    /// Tipos que o visualizador pode pedir inline com segurança (imagem, áudio,
+    /// vídeo, PDF e texto). HTML/SVG e tipos ativos ficam de fora de propósito.
+    /// </summary>
+    public static bool CanPreviewInline(string contentType) =>
+        CanRenderInline(contentType) ||
+        PreviewAudioTypes.Contains(contentType) ||
+        PreviewVideoTypes.Contains(contentType) ||
+        PreviewTextTypes.Contains(contentType) ||
+        PreviewPdfTypes.Contains(contentType);
+
+    /// <summary>Tipo servido na prévia inline (texto sempre como text/plain).</summary>
+    public static string GetPreviewContentType(string contentType) =>
+        PreviewTextTypes.Contains(contentType)
+            ? "text/plain; charset=utf-8"
+            : contentType;
 
     /// <summary>
     /// Grava o corpo em um arquivo temporário e só o publica quando o tamanho
@@ -157,12 +255,13 @@ public sealed partial class AttachmentStore
             throw;
         }
 
+        var safeFileName = SanitizeFileName(fileName);
         return new PendingAttachment(
             id,
             roomId,
             finalPath,
-            SanitizeFileName(fileName),
-            NormalizeContentType(contentType),
+            safeFileName,
+            NormalizeContentType(contentType, safeFileName),
             total);
     }
 

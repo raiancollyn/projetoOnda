@@ -33,8 +33,12 @@
                                 {
                                     <a class="chat-attachment chat-attachment-image"
                                        href="@AttachmentUrl(attachment)"
-                                       target="_blank"
-                                       rel="noopener">
+                                       data-attachment-viewer
+                                       data-attachment-url="@AttachmentUrl(attachment)"
+                                       data-attachment-name="@attachment.FileName"
+                                       data-attachment-mime="@attachment.ContentType"
+                                       data-attachment-size="@attachment.SizeLabel"
+                                       data-attachment-bytes="@attachment.SizeBytes">
                                         <img src="@AttachmentUrl(attachment)"
                                              alt="@attachment.FileName"
                                              loading="lazy" />
@@ -48,11 +52,17 @@
                                 {
                                     <a class="chat-attachment chat-attachment-file"
                                        href="@AttachmentUrl(attachment)"
-                                       download="@attachment.FileName">
+                                       download="@attachment.FileName"
+                                       data-attachment-viewer
+                                       data-attachment-url="@AttachmentUrl(attachment)"
+                                       data-attachment-name="@attachment.FileName"
+                                       data-attachment-mime="@attachment.ContentType"
+                                       data-attachment-size="@attachment.SizeLabel"
+                                       data-attachment-bytes="@attachment.SizeBytes">
                                         <span class="chat-attachment-icon"><Icon Name="file" Size="20" /></span>
                                         <span class="chat-attachment-meta">
                                             <strong>@attachment.FileName</strong>
-                                            <small>@attachment.SizeLabel · clique para baixar</small>
+                                            <small>@attachment.SizeLabel · clique para abrir</small>
                                         </span>
                                         <Icon Name="download" Size="17" />
                                     </a>

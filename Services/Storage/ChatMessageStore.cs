@@ -166,7 +166,7 @@ public sealed class ChatMessageStore(SqliteDatabase database)
                     reader.IsDBNull(7) ? "arquivo" : reader.GetString(7),
                     reader.IsDBNull(8) ? 0 : reader.GetInt64(8),
                     contentType,
-                    contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase));
+                    AttachmentStore.CanRenderInline(contentType));
             }
 
             messages.Add(new ChatMessageView(

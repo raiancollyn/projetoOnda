@@ -1,0 +1,393 @@
+/* Visualizador de anexos do chat (lightbox). Fica em tema escuro fixo para
+   destacar imagem/vídeo/PDF sobre a interface clara ou escura. */
+
+html.attachment-viewer-open,
+html.attachment-viewer-open body {
+    overflow: hidden;
+}
+
+.attachment-viewer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(0.4rem, 2vw, 1.5rem);
+    background: rgba(4, 10, 8, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #f7f3eb;
+}
+
+.attachment-viewer {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 1400px);
+    height: min(100%, 94vh);
+    max-height: 94vh;
+    overflow: hidden;
+    border: 1px solid rgba(247, 243, 235, 0.12);
+    border-radius: 1.1rem;
+    background: #0a1713;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+    outline: none;
+}
+
+.attachment-viewer [hidden] {
+    display: none !important;
+}
+
+.attachment-viewer-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid rgba(247, 243, 235, 0.09);
+    background: rgba(7, 17, 14, 0.94);
+}
+
+.attachment-viewer-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.attachment-viewer-title {
+    max-width: min(48vw, 620px);
+    overflow: hidden;
+    color: #f7f3eb;
+    font-size: 0.76rem;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.attachment-viewer-subtitle {
+    color: rgba(247, 243, 235, 0.55);
+    font-size: 0.57rem;
+}
+
+.attachment-viewer-tools {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.attachment-viewer-zoom {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-right: 0.1rem;
+    padding-right: 0.4rem;
+    border-right: 1px solid rgba(247, 243, 235, 0.1);
+}
+
+.attachment-viewer-icon-button,
+.attachment-viewer-scale {
+    height: 2.1rem;
+    border: 1px solid rgba(247, 243, 235, 0.14);
+    border-radius: 0.55rem;
+    background: rgba(255, 255, 255, 0.05);
+    color: #f7f3eb;
+    font: inherit;
+    cursor: pointer;
+}
+
+.attachment-viewer-icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 2.1rem;
+    padding: 0;
+}
+
+.attachment-viewer-scale {
+    min-width: 3.2rem;
+    padding: 0 0.45rem;
+    font-size: 0.6rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.attachment-viewer-icon-button:hover:not(:disabled),
+.attachment-viewer-scale:hover,
+.attachment-viewer-icon-button:focus-visible,
+.attachment-viewer-scale:focus-visible {
+    border-color: rgba(247, 243, 235, 0.3);
+    background: rgba(255, 255, 255, 0.12);
+    outline: none;
+}
+
+.attachment-viewer-icon-button:focus-visible,
+.attachment-viewer-scale:focus-visible,
+.attachment-viewer-download:focus-visible {
+    box-shadow: 0 0 0 2px #cdf27c;
+}
+
+.attachment-viewer-icon-button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.attachment-viewer-icon {
+    display: block;
+    width: 1.05rem;
+    height: 1.05rem;
+}
+
+.attachment-viewer-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.1rem;
+    padding: 0 0.7rem;
+    border: 1px solid rgba(205, 242, 124, 0.35);
+    border-radius: 0.55rem;
+    background: #cdf27c;
+    color: #14231f;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.attachment-viewer-download:hover {
+    background: #d9ff8f;
+}
+
+.attachment-viewer-download .attachment-viewer-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+}
+
+.attachment-viewer-close {
+    border-color: rgba(255, 130, 110, 0.32);
+    background: rgba(255, 130, 110, 0.12);
+    color: #ffd7cf;
+}
+
+.attachment-viewer-close:hover:not(:disabled),
+.attachment-viewer-close:focus-visible {
+    border-color: rgba(255, 130, 110, 0.55);
+    background: rgba(255, 130, 110, 0.22);
+}
+
+.attachment-viewer-stage {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0.75rem;
+    background:
+        radial-gradient(circle at 50% 0, rgba(205, 242, 124, 0.05), transparent 46%),
+        #07110e;
+}
+
+.attachment-viewer-canvas {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    cursor: zoom-in;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.attachment-viewer-canvas.is-zoomed {
+    cursor: grab;
+}
+
+.attachment-viewer-canvas.is-zoomed.is-dragging {
+    cursor: grabbing;
+}
+
+.attachment-viewer-image {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    transform-origin: center center;
+    will-change: transform;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+}
+
+.attachment-viewer-load-error {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 1rem;
+    color: #ffd0b8;
+    font-size: 0.72rem;
+    text-align: center;
+}
+
+.attachment-viewer-video {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    border-radius: 0.5rem;
+    background: #000;
+}
+
+.attachment-viewer-frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0.5rem;
+    background: #fff;
+}
+
+.attachment-viewer-audio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+    width: min(100%, 32rem);
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.attachment-viewer-audio-icon {
+    display: grid;
+    place-items: center;
+    width: 4.2rem;
+    height: 4.2rem;
+    border: 1px solid rgba(205, 242, 124, 0.25);
+    border-radius: 1.2rem;
+    background: rgba(205, 242, 124, 0.12);
+    color: #d9ff8f;
+}
+
+.attachment-viewer-audio-icon .attachment-viewer-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+.attachment-viewer-audio strong {
+    max-width: 100%;
+    color: #f7f3eb;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+.attachment-viewer-audio audio {
+    width: 100%;
+}
+
+.attachment-viewer-text {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 1rem 1.1rem;
+    overflow: auto;
+    border: 1px solid rgba(247, 243, 235, 0.1);
+    border-radius: 0.6rem;
+    background: #07110e;
+    color: #e9f1eb;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+}
+
+.attachment-viewer-text:focus-visible {
+    outline: 2px solid #cdf27c;
+    outline-offset: 2px;
+}
+
+.attachment-viewer-loading {
+    margin: 0;
+    color: rgba(247, 243, 235, 0.6);
+    font-size: 0.7rem;
+}
+
+.attachment-viewer-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    max-width: 26rem;
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.attachment-viewer-fallback-icon {
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    border-radius: 1.1rem;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(247, 243, 235, 0.82);
+}
+
+.attachment-viewer-fallback-icon .attachment-viewer-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+.attachment-viewer-fallback strong {
+    color: #f7f3eb;
+    font-size: 0.76rem;
+    line-height: 1.45;
+}
+
+.attachment-viewer-fallback p {
+    margin: 0;
+    color: rgba(247, 243, 235, 0.58);
+    font-size: 0.63rem;
+    line-height: 1.5;
+}
+
+.attachment-viewer-fallback .attachment-viewer-download {
+    margin-top: 0.35rem;
+}
+
+@media (max-width: 640px) {
+    .attachment-viewer-bar {
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        padding: 0.5rem 0.6rem;
+    }
+
+    .attachment-viewer-title {
+        max-width: 72vw;
+    }
+
+    .attachment-viewer-tools {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .attachment-viewer-stage {
+        padding: 0.35rem;
+    }
+
+    .attachment-viewer-text {
+        padding: 0.75rem;
+        font-size: 0.66rem;
+    }
+}

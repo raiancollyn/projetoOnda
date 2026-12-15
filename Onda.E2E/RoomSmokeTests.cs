@@ -706,6 +706,130 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.Empty(consoleErrors);
     }
 
+    [Fact]
+    public async Task AttachmentViewer_OpensImageLightbox_ZoomsPansAndClosesInApp()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var errors = new List<string>();
+        var consoleErrors = new List<string>();
+        var page = await NewParticipantAsync(browser, errors, consoleErrors);
+        page.SetDefaultTimeout(15_000);
+        await page.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(page, "Sala anexos E2E", password: null);
+        await WaitForRoomAsync(page);
+        await OpenChatAsync(page);
+
+        await page.SetInputFilesAsync("[data-chat-file-input]", RepositoryFile("docs/screenshots/home-light.png"));
+
+        var imageLink = page.Locator(".chat-attachment-image");
+        await imageLink.WaitForAsync();
+        Assert.Null(await imageLink.GetAttributeAsync("target"));
+        Assert.NotNull(await imageLink.GetAttributeAsync("data-attachment-viewer"));
+
+        await imageLink.ClickAsync();
+        var viewer = page.Locator(".attachment-viewer");
+        await viewer.WaitForAsync();
+        Assert.Equal(1, page.Context.Pages.Count);
+        Assert.Contains("home-light.png", await viewer.Locator(".attachment-viewer-title").InnerTextAsync());
+        Assert.Contains("/sala/", page.Url);
+
+        var image = viewer.Locator(".attachment-viewer-image");
+        await page.WaitForFunctionAsync(
+            "() => { const img = document.querySelector('.attachment-viewer-image'); return img && img.complete && img.naturalWidth > 0; }");
+        Assert.Contains("inline=1", await image.GetAttributeAsync("src") ?? string.Empty);
+
+        var scale = viewer.Locator(".attachment-viewer-scale");
+        Assert.Equal("100%", (await scale.InnerTextAsync()).Trim());
+        await viewer.GetByRole(AriaRole.Button, new() { Name = "Aumentar zoom" }).ClickAsync();
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.attachment-viewer-scale')?.textContent?.trim() === '125%'");
+
+        // Arrasta a imagem ampliada e confirma que o translate mudou.
+        var canvas = viewer.Locator(".attachment-viewer-canvas");
+        var box = await canvas.BoundingBoxAsync();
+        Assert.NotNull(box);
+        var before = await image.EvaluateAsync<string>("element => element.style.transform");
+        var startX = box!.X + box.Width / 2;
+        var startY = box.Y + box.Height / 2;
+        await page.Mouse.MoveAsync(startX, startY);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(startX + 70, startY + 40, new() { Steps = 4 });
+        await page.Mouse.UpAsync();
+        var after = await image.EvaluateAsync<string>("element => element.style.transform");
+        Assert.NotEqual(before, after);
+
+        await scale.ClickAsync();
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.attachment-viewer-scale')?.textContent?.trim() === '100%'");
+
+        var download = viewer.Locator(".attachment-viewer-download");
+        Assert.Equal("home-light.png", await download.GetAttributeAsync("download"));
+        Assert.DoesNotContain("inline=1", await download.GetAttributeAsync("href") ?? string.Empty);
+
+        await using (var inlineResponse = await page.Context.APIRequest.GetAsync(
+                         app.BaseUrl + await image.GetAttributeAsync("src")))
+        {
+            Assert.True(inlineResponse.Ok);
+            Assert.StartsWith(
+                "image/png",
+                inlineResponse.Headers.TryGetValue("content-type", out var contentType) ? contentType : string.Empty,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        await page.Keyboard.PressAsync("Escape");
+        await viewer.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
+
+        // Texto abre com prévia e o endpoint inline responde como text/plain.
+        await page.SetInputFilesAsync("[data-chat-file-input]", new FilePayload
+        {
+            Name = "nota-viewer.txt",
+            MimeType = "text/plain",
+            Buffer = Encoding.UTF8.GetBytes("conteudo da nota")
+        });
+        var fileLink = page.Locator(".chat-attachment-file");
+        await fileLink.WaitForAsync();
+        await fileLink.ClickAsync();
+
+        var textViewer = page.Locator(".attachment-viewer");
+        await textViewer.WaitForAsync();
+        var preview = textViewer.Locator(".attachment-viewer-text");
+        await preview.WaitForAsync();
+        Assert.Contains("conteudo da nota", await preview.InnerTextAsync());
+
+        var textUrl = await fileLink.GetAttributeAsync("data-attachment-url");
+        await using (var textResponse = await page.Context.APIRequest.GetAsync($"{app.BaseUrl}{textUrl}?inline=1"))
+        {
+            Assert.True(textResponse.Ok);
+            Assert.StartsWith(
+                "text/plain",
+                textResponse.Headers.TryGetValue("content-type", out var contentType) ? contentType : string.Empty,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.False(textResponse.Headers.ContainsKey("content-disposition"));
+        }
+
+        await page.Keyboard.PressAsync("Escape");
+        await textViewer.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
+        await LeaveRoomAsync(page);
+
+        Assert.Empty(errors);
+        Assert.Empty(consoleErrors);
+    }
+
+    private static string RepositoryFile(string relativePath)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Onda.csproj")))
+        {
+            directory = directory.Parent;
+        }
+
+        return Path.Combine(
+            directory?.FullName ?? throw new InvalidOperationException("Raiz do repositório não encontrada."),
+            relativePath);
+    }
+
     private static async Task<IPage> NewParticipantAsync(
         IBrowser browser,
         ICollection<string> pageErrors,

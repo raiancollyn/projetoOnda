@@ -20,6 +20,10 @@ versionamento semântico quando publica apps.
 - Bloqueio de novas entradas na sala e "silenciar todos" para o administrador.
 - Envio de arquivos no chat (até 1 GB por arquivo) com prévia de imagens e
   download; os arquivos são apagados junto com a sala.
+- Visualizador de anexos in-app (lightbox) com download, zoom/arraste para
+  imagens, player para áudio e vídeo, prévia de PDF e de arquivos de texto.
+- Correção: no Onda Desktop, clicar em um anexo não abre mais o navegador
+  externo (que não tinha o cookie da sala e mostrava "Arquivo não encontrado").
 - Limpeza automática de identidades de convidados após 90 dias.
 - Atalhos de teclado da sala: `M` microfone, `V` câmera, `C` chat e `H` mão.
 - Preferência `prefers-reduced-motion` respeitada em toda a interface.
