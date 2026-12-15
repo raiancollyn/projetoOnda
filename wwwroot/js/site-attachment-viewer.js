@@ -81,7 +81,6 @@
         link.href = url;
         link.download = name;
         link.dataset.viewerAction = "download";
-        link.setAttribute("aria-label", `Baixar ${name}`);
         link.title = `Baixar ${name}`;
         link.innerHTML = ICONS.download;
         if (text) {
