@@ -96,7 +96,7 @@ public sealed class ScreenShareQuality
     public int FrameRate { get; set; } = 30;
     public int BitrateKbps { get; set; } = 5000;
     public string Codec { get; set; } = "auto";
-    public string ContentMode { get; set; } = "detail";
+    public string ContentMode { get; set; } = "motion";
 
     [JsonIgnore]
     public int Width => Height <= 0 ? 0 : (int)Math.Round(Height * 16d / 9d / 2d) * 2;
@@ -132,9 +132,11 @@ public sealed class ScreenShareQuality
             "vp8" or "vp9" or "h264" or "av1" => Codec.Trim().ToLowerInvariant(),
             _ => "auto"
         };
-        ContentMode = string.Equals(ContentMode, "motion", StringComparison.OrdinalIgnoreCase)
-            ? "motion"
-            : "detail";
+        // "Texto e nitidez" só fica quando foi escolhido de propósito; o padrão
+        // (inclusive para preferências antigas sem o campo) é movimento/fluidez.
+        ContentMode = string.Equals(ContentMode, "detail", StringComparison.OrdinalIgnoreCase)
+            ? "detail"
+            : "motion";
         Preset = Preset is PresetFluid or PresetGame or PresetGameHd or PresetBalanced or PresetSharp or PresetCustom
             ? Preset
             : PresetCustom;
@@ -187,7 +189,7 @@ public sealed class ScreenShareQuality
             FrameRate = 30,
             BitrateKbps = 5000,
             Codec = "auto",
-            ContentMode = "detail"
+            ContentMode = "motion"
         },
         _ => new ScreenShareQuality
         {
@@ -196,7 +198,7 @@ public sealed class ScreenShareQuality
             FrameRate = 30,
             BitrateKbps = 5000,
             Codec = "auto",
-            ContentMode = "detail"
+            ContentMode = "motion"
         }
     }).Normalize();
 

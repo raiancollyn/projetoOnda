@@ -18,7 +18,7 @@ export const DEFAULT_SCREEN_QUALITY = Object.freeze({
     frameRate: 30,
     bitrateKbps: 5000,
     codec: "auto",
-    contentMode: "detail"
+    contentMode: "motion"
 });
 
 export const DEFAULT_CAMERA_QUALITY = Object.freeze({
@@ -209,7 +209,7 @@ export function normalizeScreenQuality(value) {
     const bitrateKbps = Number(input.bitrateKbps);
     const width = Number(input.width);
     const codec = String(input.codec || "auto").toLowerCase();
-    const contentMode = String(input.contentMode || "detail").toLowerCase();
+    const contentMode = String(input.contentMode || "motion").toLowerCase();
     const normalizedHeight = [720, 1080, 1440, 2160].includes(height) ? height : 1080;
 
     return {
@@ -219,7 +219,7 @@ export function normalizeScreenQuality(value) {
         frameRate: frameRate >= 10 && frameRate <= 60 ? Math.round(frameRate) : 30,
         bitrateKbps: Math.min(20000, Math.max(800, Number.isFinite(bitrateKbps) ? bitrateKbps : 5000)),
         codec: ["vp8", "vp9", "h264", "av1"].includes(codec) ? codec : "auto",
-        contentMode: contentMode === "motion" ? "motion" : "detail"
+        contentMode: contentMode === "detail" ? "detail" : "motion"
     };
 }
 

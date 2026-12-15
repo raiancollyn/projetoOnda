@@ -14,7 +14,7 @@ export const DEFAULT_SCREEN_QUALITY = Object.freeze({
     frameRate: 30,
     bitrateKbps: 5000,
     codec: "auto",
-    contentMode: "detail"
+    contentMode: "motion"
 });
 
 export const DEFAULT_CAMERA_QUALITY = Object.freeze({

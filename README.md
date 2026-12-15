@@ -78,7 +78,7 @@ dotnet run --launch-profile sfu
   - taxa de quadros (15, 24, 30, 60 fps ou o máximo detectado);
   - bitrate (1 a 20 Mbps);
   - codec preferido (Automático — detecta H.264 em hardware pela GPU e cai no padrão VP8/VP9 se não houver —, VP8, VP9, H.264 ou AV1);
-  - prioridade para texto/nitidez ou movimento/fluidez.
+  - prioridade para texto/nitidez ou movimento/fluidez (novos usuários começam em **Movimento e fluidez**; **Texto e nitidez** continua no preset Nítida e em Personalizada).
 - **Qualidade da câmera**: perfil separado, com resolução, FPS e bitrate próprios. Alterar a tela não muda a câmera.
 - **Detecção de limites**: a câmera informa `getCapabilities()` (resolução, FPS, lanterna e câmeras) depois da permissão; a tela usa uma estimativa antes da captura e os `getSettings()` reais depois que o usuário escolhe a fonte. As opções são filtradas pelo máximo detectado, com fallback quando o navegador não expõe as capacidades.
 - **Chat em tempo real**: histórico persistido em SQLite, mensagens de sistema, badge de não lidas, Enter para enviar e Shift+Enter para quebrar linha.
@@ -133,7 +133,7 @@ Abra o botão **Qualidade** no cabeçalho da sala. As preferências ficam no nav
 | Fluida | 720p · 60 fps | 4 Mbps | Vídeo, animações e movimento |
 | Jogo | 720p · 60 fps | 8 Mbps | Jogos e movimento (H.264 em hardware) |
 | Jogo HD | 1080p · 60 fps | 12 Mbps | Jogos em 1080p (H.264 em hardware) |
-| Equilibrada | 1080p · 30 fps | 5 Mbps | Uso geral |
+| Equilibrada | 1080p · 30 fps | 5 Mbps | Uso geral (padrão: movimento/fluidez) |
 | Nítida | 1440p · 30 fps | 9 Mbps | Texto, código e detalhes |
 | Personalizada | escolha livre | 1–20 Mbps | Ajuste fino |
 

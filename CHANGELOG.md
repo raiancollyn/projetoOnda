@@ -32,6 +32,9 @@ versionamento semântico quando publica apps.
   por sala.
 - HSTS passou de 30 dias para 1 ano (`max-age=31536000`) no app, no Nginx e no
   Caddy.
+- A prioridade padrão da tela para novos usuários passou de **Texto e nitidez**
+  para **Movimento e fluidez** (preset Equilibrada e Personalizada). Quem já
+  tinha preferência salva com "Texto e nitidez" continua com ela.
 
 ## [0.2.19] - 2026-12-05
 

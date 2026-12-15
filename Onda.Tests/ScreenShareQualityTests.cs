@@ -51,6 +51,31 @@ public sealed class ScreenShareQualityTests
     }
 
     [Fact]
+    public void DefaultQuality_PrioritizesMotion()
+    {
+        var fresh = new ScreenShareQuality().Normalize();
+
+        Assert.Equal("motion", fresh.ContentMode);
+        Assert.Equal("motion", ScreenShareQuality.ForPreset(ScreenShareQuality.PresetBalanced).ContentMode);
+        Assert.Equal("motion", ScreenShareQuality.ForPreset(ScreenShareQuality.PresetCustom).ContentMode);
+        Assert.Equal("detail", ScreenShareQuality.ForPreset(ScreenShareQuality.PresetSharp).ContentMode);
+    }
+
+    [Fact]
+    public void Normalize_KeepsExplicitDetail_AndDefaultsUnknownToMotion()
+    {
+        Assert.Equal(
+            "detail",
+            new ScreenShareQuality { ContentMode = "detail" }.Normalize().ContentMode);
+        Assert.Equal(
+            "motion",
+            new ScreenShareQuality { ContentMode = "" }.Normalize().ContentMode);
+        Assert.Equal(
+            "motion",
+            new ScreenShareQuality { ContentMode = "invalido" }.Normalize().ContentMode);
+    }
+
+    [Fact]
     public void UnknownPreset_FallsBackToCustom()
     {
         var quality = new ScreenShareQuality { Preset = "inexistente", Height = 1080 }.Normalize();
