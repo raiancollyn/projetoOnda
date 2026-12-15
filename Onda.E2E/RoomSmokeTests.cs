@@ -648,9 +648,16 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         var dialog = page.Locator(".modal-card");
         await dialog.WaitForAsync();
 
+        async Task WaitSummaryAsync(string expected)
+        {
+            await page.WaitForFunctionAsync(
+                "(expected) => (document.querySelector('[data-quality-summary]')?.innerText || '').includes(expected)",
+                expected);
+        }
+
         var summary = dialog.Locator("[data-quality-summary]");
-        Assert.Contains("Movimento e fluidez", await summary.InnerTextAsync());
-        Assert.Contains("30 fps · 5 Mbps", await summary.InnerTextAsync());
+        await WaitSummaryAsync("Movimento e fluidez");
+        await WaitSummaryAsync("30 fps · 5 Mbps");
 
         var toggle = dialog.Locator(".quality-advanced-toggle");
         var advanced = dialog.Locator("#quality-advanced-panel");
@@ -658,36 +665,39 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.False(await advanced.IsVisibleAsync());
 
         await toggle.ClickAsync();
-        Assert.Equal("true", await toggle.GetAttributeAsync("aria-expanded"));
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.quality-advanced-toggle')?.getAttribute('aria-expanded') === 'true'");
         await advanced.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
 
         // Mudar um controle avançado vira Personalizada e mantém o painel aberto.
         await advanced.Locator("select").Last.SelectOptionAsync("detail");
-        Assert.Equal("true", await dialog.Locator(".quality-preset-link").GetAttributeAsync("aria-pressed"));
-        Assert.Contains("Texto e nitidez", await summary.InnerTextAsync());
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.quality-preset-link')?.getAttribute('aria-pressed') === 'true'");
+        await WaitSummaryAsync("Texto e nitidez");
         Assert.True(await advanced.IsVisibleAsync());
 
         // Preset recolhe os avançados e atualiza o resumo.
         await dialog.Locator(".quality-preset-body").ClickAsync();
         await page.WaitForFunctionAsync(
             "() => !document.querySelector('#quality-advanced-panel') || getComputedStyle(document.querySelector('#quality-advanced-panel')).display === 'none'");
-        Assert.Contains("720p · 60 fps · 8 Mbps · H.264 · Movimento e fluidez", await summary.InnerTextAsync());
+        await WaitSummaryAsync("720p · 60 fps · 8 Mbps · H.264 · Movimento e fluidez");
 
         var hdChip = dialog.Locator(".quality-preset-hd");
         if (await hdChip.IsEnabledAsync())
         {
             await hdChip.ClickAsync();
-            Assert.Contains("1080p · 60 fps · 12 Mbps · H.264", await summary.InnerTextAsync());
+            await WaitSummaryAsync("1080p · 60 fps · 12 Mbps · H.264");
         }
         else
         {
             // Em telas virtuais 720p o preset HD fica desativado por limite.
-            Assert.Contains("720p · 60 fps · 8 Mbps · H.264", await summary.InnerTextAsync());
+            await WaitSummaryAsync("720p · 60 fps · 8 Mbps · H.264");
         }
 
         await dialog.Locator(".quality-preset-link").ClickAsync();
         await advanced.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible });
-        Assert.Equal("true", await dialog.Locator(".quality-preset-link").GetAttributeAsync("aria-pressed"));
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('.quality-preset-link')?.getAttribute('aria-pressed') === 'true'");
 
         await dialog.Locator(".modal-close-button").ClickAsync();
         await LeaveRoomAsync(page);
