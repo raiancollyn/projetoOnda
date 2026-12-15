@@ -78,7 +78,7 @@ public partial class Room
                 return "Ligue a câmera para detectar os limites reais.";
             }
 
-            return $"Câmera: até {_cameraCapabilities.MaxWidth}×{_cameraCapabilities.MaxHeight} · {Math.Round(_cameraCapabilities.MaxFrameRate)} fps";
+            return $"até {_cameraCapabilities.MaxWidth}×{_cameraCapabilities.MaxHeight} · {Math.Round(_cameraCapabilities.MaxFrameRate)} fps";
         }
     }
 

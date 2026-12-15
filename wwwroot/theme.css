@@ -1423,3 +1423,54 @@ html[data-theme="dark"] .button-danger {
     color: #14231f;
 }
 
+
+/* Dialogo de qualidade compacto no tema escuro */
+
+html[data-theme="dark"] .quality-status {
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.045);
+}
+
+html[data-theme="dark"] .quality-status-icon {
+    color: var(--lime);
+}
+
+html[data-theme="dark"] .quality-status .quality-capacity {
+    background: var(--lime);
+    color: #14231f;
+}
+
+html[data-theme="dark"] .quality-preset-link:hover,
+html[data-theme="dark"] .quality-preset-link:focus-visible {
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .quality-preset-link.is-selected {
+    border-color: var(--lime);
+    background: rgba(205, 242, 124, 0.12);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .quality-preset-hd {
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink-soft);
+}
+
+html[data-theme="dark"] .quality-preset-hd:hover:not(:disabled),
+html[data-theme="dark"] .quality-preset-hd:focus-visible {
+    border-color: var(--line-strong);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .quality-preset-hd.is-selected {
+    border-color: var(--lime);
+    background: var(--lime);
+    color: #14231f;
+}
+
+html[data-theme="dark"] .quality-details {
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.04);
+}

@@ -35,6 +35,9 @@ versionamento semântico quando publica apps.
 - A prioridade padrão da tela para novos usuários passou de **Texto e nitidez**
   para **Movimento e fluidez** (preset Equilibrada e Personalizada). Quem já
   tinha preferência salva com "Texto e nitidez" continua com ela.
+- Diálogo de qualidade compacto: presets em uma linha (Jogo com opção HD),
+  Personalizada como atalho, status em linha única, ajustes avançados
+  recolhíveis, resumo do preset, ajuda em "Detalhes" e rodapé fixo.
 
 ## [0.2.19] - 2026-12-05
 

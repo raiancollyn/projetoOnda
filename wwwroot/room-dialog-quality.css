@@ -3,7 +3,7 @@
 .quality-form {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
+    gap: 0.8rem;
 }
 
 .quality-mode {
@@ -68,9 +68,9 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.15rem;
+    gap: 0.1rem;
     min-width: 0;
-    padding: 0.7rem 0.65rem;
+    padding: 0.55rem;
     border: 1px solid var(--line);
     border-radius: 0.7rem;
     background: rgba(255, 255, 255, 0.28);
@@ -304,3 +304,291 @@
 
 
 
+
+/* ---------- Dialogo compacto: status, presets e avancados ---------- */
+
+.quality-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.55rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 0.7rem;
+    background: rgba(255, 255, 255, 0.28);
+    color: var(--ink-soft);
+    font-size: 0.6rem;
+    line-height: 1.35;
+}
+
+.quality-status strong {
+    color: var(--ink);
+    font-size: 0.64rem;
+    font-weight: 700;
+}
+
+.quality-status-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--ink);
+}
+
+.quality-status-caps {
+    color: var(--ink-muted);
+    min-width: 0;
+}
+
+.quality-presets-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0.1rem 0 -0.35rem;
+}
+
+.quality-presets-label {
+    color: var(--ink-muted);
+    font-size: 0.52rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.quality-preset-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 0.58rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.quality-preset-link:hover,
+.quality-preset-link:focus-visible {
+    background: rgba(21, 35, 31, 0.05);
+    color: var(--ink);
+}
+
+.quality-preset-link.is-selected {
+    border-color: var(--ink);
+    background: rgba(205, 242, 124, 0.3);
+    color: var(--ink);
+}
+
+.quality-preset-detail {
+    color: var(--ink-soft);
+    font-size: 0.5rem;
+    line-height: 1.3;
+}
+
+.quality-preset:disabled .quality-preset-detail::after {
+    content: " · acima do limite";
+}
+
+.quality-preset-shell {
+    padding: 0;
+    gap: 0;
+    cursor: default;
+}
+
+.quality-preset-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    width: 100%;
+    padding: 0.55rem 0.55rem 0.15rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.quality-preset-body:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.quality-preset-hd {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin: 0 0.4rem 0.4rem 0.5rem;
+    padding: 0.14rem 0.36rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 0.47rem;
+    font-weight: 680;
+    line-height: 1.1;
+    cursor: pointer;
+}
+
+.quality-preset-hd:hover:not(:disabled),
+.quality-preset-hd:focus-visible {
+    border-color: var(--line-strong);
+    color: var(--ink);
+}
+
+.quality-preset-hd.is-selected {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--cream);
+}
+
+.quality-preset-hd:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.quality-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.45rem;
+    margin: -0.15rem 0 0;
+    padding: 0 0.1rem;
+    color: var(--ink-muted);
+    font-size: 0.59rem;
+    line-height: 1.4;
+}
+
+.quality-summary strong {
+    color: var(--ink);
+    font-size: 0.61rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.quality-summary-label {
+    padding: 0.08rem 0.32rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.46rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.quality-advanced-toggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.3rem;
+    margin: -0.1rem 0 0;
+    padding: 0.3rem 0.2rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: 0.62rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.quality-advanced-toggle:hover,
+.quality-advanced-toggle:focus-visible {
+    color: var(--ink);
+}
+
+.quality-advanced-toggle .onda-icon {
+    transition: transform 0.16s ease;
+}
+
+.quality-advanced-toggle .onda-icon.is-open {
+    transform: rotate(180deg);
+}
+
+.quality-advanced-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.quality-advanced-panel[hidden] {
+    display: none;
+}
+
+.quality-details {
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: rgba(21, 35, 31, 0.035);
+    color: var(--ink-soft);
+    font-size: 0.6rem;
+    line-height: 1.45;
+}
+
+.quality-details summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0.52rem 0.65rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.quality-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.quality-details summary .onda-icon {
+    flex: 0 0 auto;
+    margin-top: 0.02rem;
+    color: var(--ink-muted);
+}
+
+.quality-details-summary {
+    flex: 1;
+    min-width: 0;
+}
+
+.quality-details-more {
+    flex: 0 0 auto;
+    color: var(--ink);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 0.15rem;
+    white-space: nowrap;
+}
+
+.quality-details-body {
+    padding: 0 0.65rem 0.6rem 1.6rem;
+    color: var(--ink-muted);
+    font-size: 0.57rem;
+    line-height: 1.5;
+}
+
+.quality-details-body p {
+    margin: 0 0 0.35rem;
+}
+
+.quality-details-body p:last-child {
+    margin-bottom: 0;
+}
+
+/* Rodape sempre visivel dentro do modal. */
+.quality-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin: 0 -0.15rem;
+    padding: 0.6rem 0.15rem 0.1rem;
+    border-top: 1px solid var(--line);
+    background: var(--cream);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .quality-advanced-toggle .onda-icon {
+        transition: none;
+    }
+}
