@@ -22,6 +22,10 @@ versionamento semântico quando publica apps.
   download; os arquivos são apagados junto com a sala.
 - Visualizador de anexos in-app (lightbox) com download, zoom/arraste para
   imagens, player para áudio e vídeo, prévia de PDF e de arquivos de texto.
+- Prévia no cliente de documentos **DOCX** (docx-preview + JSZip) e planilhas
+  **XLSX/XLS/ODS** (SheetJS), com scripts carregados sob demanda e sem
+  processamento no servidor; `.pptx` e `.doc` antigos mostram o cartão de
+  download.
 - Correção: no Onda Desktop, clicar em um anexo não abre mais o navegador
   externo (que não tinha o cookie da sala e mostrava "Arquivo não encontrado").
 - Limpeza automática de identidades de convidados após 90 dias.

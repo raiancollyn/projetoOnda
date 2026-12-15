@@ -16,6 +16,14 @@
     const TEXT_TYPES = new Set([
         "text/plain", "text/csv", "text/markdown", "text/xml", "application/json"
     ]);
+    const DOCX_TYPES = new Set([
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ]);
+    const SPREADSHEET_TYPES = new Set([
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel",
+        "application/vnd.oasis.opendocument.spreadsheet"
+    ]);
 
     const MAX_TEXT_PREVIEW_BYTES = 512 * 1024;
     const MIN_SCALE = 1;
@@ -28,8 +36,14 @@
         video: "Vídeo",
         pdf: "PDF",
         text: "Texto",
+        docx: "Documento Word",
+        spreadsheet: "Planilha",
         other: "Arquivo"
     };
+
+    const MAX_SHEET_ROWS = 200;
+    const MAX_SHEET_COLUMNS = 50;
+    const vendorScripts = new Map();
 
     const ICONS = {
         close: '<svg class="attachment-viewer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -47,7 +61,17 @@
         return String(value || "").split(";")[0].trim().toLowerCase();
     }
 
-    function kindFor(mime) {
+    function extensionOf(name) {
+        const match = /\.([a-z0-9]+)$/i.exec(String(name || ""));
+        return match ? match[1].toLowerCase() : "";
+    }
+
+    function kindFor(name, mime) {
+        const extension = extensionOf(name);
+        if (extension === "docx" || DOCX_TYPES.has(mime)) return "docx";
+        if (["xlsx", "xls", "ods"].includes(extension) || SPREADSHEET_TYPES.has(mime)) {
+            return "spreadsheet";
+        }
         if (IMAGE_TYPES.has(mime)) return "image";
         if (AUDIO_TYPES.has(mime)) return "audio";
         if (VIDEO_TYPES.has(mime)) return "video";
@@ -58,6 +82,37 @@
 
     function inlineUrl(url) {
         return url + (url.includes("?") ? "&" : "?") + "inline=1";
+    }
+
+    function loadVendorScript(src, isReady) {
+        if (isReady()) {
+            return Promise.resolve();
+        }
+        if (vendorScripts.has(src)) {
+            return vendorScripts.get(src);
+        }
+
+        const promise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.async = true;
+            script.onload = () => {
+                if (isReady()) {
+                    resolve();
+                } else {
+                    vendorScripts.delete(src);
+                    reject(new Error("vendor_unavailable"));
+                }
+            };
+            script.onerror = () => {
+                vendorScripts.delete(src);
+                reject(new Error("vendor_load_failed"));
+            };
+            document.head.appendChild(script);
+        });
+
+        vendorScripts.set(src, promise);
+        return promise;
     }
 
     function makeButton(className, action, iconName, label) {
@@ -442,6 +497,247 @@
         };
     }
 
+    function createDocxViewer(stage, name, previewUrl, downloadUrl) {
+        const wrap = document.createElement("div");
+        wrap.className = "attachment-viewer-document attachment-viewer-docx";
+        const loading = document.createElement("p");
+        loading.className = "attachment-viewer-loading";
+        loading.textContent = "Carregando documento...";
+        wrap.appendChild(loading);
+        stage.replaceChildren(wrap);
+
+        const controller = new AbortController();
+        let closed = false;
+
+        (async () => {
+            try {
+                const response = await fetch(previewUrl, {
+                    credentials: "same-origin",
+                    signal: controller.signal
+                });
+                if (!response.ok) {
+                    throw new Error("docx_fetch_failed");
+                }
+                const blob = await response.blob();
+                await loadVendorScript(
+                    "/js/vendor/jszip.min.js",
+                    () => typeof window.JSZip === "function");
+                await loadVendorScript(
+                    "/js/vendor/docx-preview.min.js",
+                    () => Boolean(window.docx && typeof window.docx.renderAsync === "function"));
+                if (closed) {
+                    return;
+                }
+
+                await window.docx.renderAsync(blob, wrap, wrap, {
+                    className: "docx",
+                    inWrapper: true,
+                    ignoreWidth: false,
+                    ignoreHeight: false,
+                    ignoreFonts: false,
+                    breakPages: true,
+                    renderHeaders: true,
+                    renderFooters: true,
+                    renderFootnotes: true,
+                    renderEndnotes: true,
+                    useBase64URL: true
+                });
+            } catch {
+                if (!closed) {
+                    buildError(stage, name, downloadUrl);
+                }
+            }
+        })();
+
+        return {
+            destroy: () => {
+                closed = true;
+                controller.abort();
+                wrap.replaceChildren();
+            }
+        };
+    }
+
+    function createSpreadsheetViewer(stage, name, previewUrl, downloadUrl) {
+        const wrap = document.createElement("div");
+        wrap.className = "attachment-viewer-document attachment-viewer-spreadsheet";
+        const loading = document.createElement("p");
+        loading.className = "attachment-viewer-loading";
+        loading.textContent = "Carregando planilha...";
+        wrap.appendChild(loading);
+        stage.replaceChildren(wrap);
+
+        const controller = new AbortController();
+        let closed = false;
+
+        const cellText = (cell) => {
+            if (!cell) {
+                return "";
+            }
+            if (cell.w !== undefined && cell.w !== null) {
+                return String(cell.w);
+            }
+            if (cell.v !== undefined && cell.v !== null) {
+                return String(cell.v);
+            }
+            return "";
+        };
+
+        (async () => {
+            try {
+                const response = await fetch(previewUrl, {
+                    credentials: "same-origin",
+                    signal: controller.signal
+                });
+                if (!response.ok) {
+                    throw new Error("spreadsheet_fetch_failed");
+                }
+                const buffer = await response.arrayBuffer();
+                await loadVendorScript(
+                    "/js/vendor/xlsx.full.min.js",
+                    () => Boolean(window.XLSX && typeof window.XLSX.read === "function"));
+                if (closed) {
+                    return;
+                }
+
+                const XLSX = window.XLSX;
+                const workbook = XLSX.read(new Uint8Array(buffer), { type: "array" });
+                const sheetNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+                if (sheetNames.length === 0) {
+                    buildError(stage, name, downloadUrl);
+                    return;
+                }
+
+                const tabs = document.createElement("div");
+                tabs.className = "attachment-viewer-sheet-tabs";
+                tabs.setAttribute("role", "tablist");
+                tabs.setAttribute("aria-label", "Planilhas do arquivo");
+
+                const host = document.createElement("div");
+                host.className = "attachment-viewer-sheet-host";
+
+                const note = document.createElement("p");
+                note.className = "attachment-viewer-document-note";
+
+                const renderSheet = (sheetName) => {
+                    const sheet = workbook.Sheets[sheetName];
+                    host.replaceChildren();
+                    note.textContent = "";
+
+                    if (tabs.hidden === false) {
+                        for (const tab of tabs.querySelectorAll("button")) {
+                            const active = tab.dataset.sheetName === sheetName;
+                            tab.classList.toggle("is-selected", active);
+                            tab.setAttribute("aria-pressed", active ? "true" : "false");
+                        }
+                    }
+
+                    if (!sheet || !sheet["!ref"]) {
+                        const empty = document.createElement("p");
+                        empty.className = "attachment-viewer-loading";
+                        empty.textContent = "Esta planilha está vazia.";
+                        host.appendChild(empty);
+                        return;
+                    }
+
+                    const range = XLSX.utils.decode_range(sheet["!ref"]);
+                    const totalRows = range.e.r - range.s.r + 1;
+                    const totalCols = range.e.c - range.s.c + 1;
+                    const rows = Math.min(totalRows, MAX_SHEET_ROWS);
+                    const columns = Math.min(totalCols, MAX_SHEET_COLUMNS);
+
+                    const table = document.createElement("table");
+                    table.className = "attachment-viewer-sheet";
+
+                    const head = document.createElement("thead");
+                    const headRow = document.createElement("tr");
+                    const corner = document.createElement("th");
+                    corner.className = "attachment-viewer-sheet-corner";
+                    corner.scope = "col";
+                    headRow.appendChild(corner);
+                    for (let column = 0; column < columns; column += 1) {
+                        const th = document.createElement("th");
+                        th.scope = "col";
+                        th.textContent = XLSX.utils.encode_col(range.s.c + column);
+                        headRow.appendChild(th);
+                    }
+                    head.appendChild(headRow);
+                    table.appendChild(head);
+
+                    const body = document.createElement("tbody");
+                    for (let row = 0; row < rows; row += 1) {
+                        const tr = document.createElement("tr");
+                        const rowHeader = document.createElement("th");
+                        rowHeader.scope = "row";
+                        rowHeader.className = "attachment-viewer-sheet-row";
+                        rowHeader.textContent = String(range.s.r + row + 1);
+                        tr.appendChild(rowHeader);
+
+                        for (let column = 0; column < columns; column += 1) {
+                            const td = document.createElement("td");
+                            const address = XLSX.utils.encode_cell({
+                                r: range.s.r + row,
+                                c: range.s.c + column
+                            });
+                            const fullText = cellText(sheet[address]);
+                            const text = fullText.length > 1000
+                                ? `${fullText.slice(0, 1000)}…`
+                                : fullText;
+                            td.textContent = text;
+                            if (text) {
+                                td.title = fullText.length > 1000
+                                    ? `${fullText.slice(0, 2000)}…`
+                                    : fullText;
+                            }
+                            tr.appendChild(td);
+                        }
+                        body.appendChild(tr);
+                    }
+                    table.appendChild(body);
+                    host.appendChild(table);
+
+                    if (totalRows > rows || totalCols > columns) {
+                        note.textContent =
+                            `Prévia limitada a ${MAX_SHEET_ROWS} linhas e ${MAX_SHEET_COLUMNS} colunas. ` +
+                            "Baixe o arquivo para ver a planilha completa.";
+                    }
+                };
+
+                const nodes = [];
+                if (sheetNames.length > 1) {
+                    for (const sheetName of sheetNames) {
+                        const tab = document.createElement("button");
+                        tab.type = "button";
+                        tab.className = "attachment-viewer-sheet-tab";
+                        tab.dataset.sheetName = sheetName;
+                        tab.setAttribute("aria-pressed", "false");
+                        tab.textContent = sheetName;
+                        tab.addEventListener("click", () => renderSheet(sheetName));
+                        tabs.appendChild(tab);
+                    }
+                    nodes.push(tabs);
+                } else {
+                    tabs.hidden = true;
+                }
+                nodes.push(host, note);
+                wrap.replaceChildren(...nodes);
+                renderSheet(sheetNames[0]);
+            } catch {
+                if (!closed) {
+                    buildError(stage, name, downloadUrl);
+                }
+            }
+        })();
+
+        return {
+            destroy: () => {
+                closed = true;
+                controller.abort();
+                wrap.replaceChildren();
+            }
+        };
+    }
+
     function closeViewer() {
         const viewer = activeViewer;
         if (!viewer) {
@@ -479,7 +775,7 @@
         const mime = normalizeMime(link.dataset.attachmentMime);
         const size = link.dataset.attachmentSize || "";
         const sizeBytes = Number(link.dataset.attachmentBytes);
-        const kind = kindFor(mime);
+        const kind = kindFor(name, mime);
         const previewUrl = inlineUrl(url);
 
         closeViewer();
@@ -557,6 +853,10 @@
             content = createPdfViewer(stage, name, previewUrl);
         } else if (kind === "text") {
             content = createTextViewer(stage, name, previewUrl, url, sizeBytes);
+        } else if (kind === "docx") {
+            content = createDocxViewer(stage, name, previewUrl, url);
+        } else if (kind === "spreadsheet") {
+            content = createSpreadsheetViewer(stage, name, previewUrl, url);
         } else {
             buildFallback(stage, name, url);
         }

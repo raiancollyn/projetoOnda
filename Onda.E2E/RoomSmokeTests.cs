@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using Microsoft.Playwright;
 using Xunit;
@@ -816,6 +817,154 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
         Assert.Empty(errors);
         Assert.Empty(consoleErrors);
     }
+
+    [Fact]
+    public async Task AttachmentViewer_RendersDocxAndSpreadsheetOnTheClient()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await LaunchBrowserAsync(playwright);
+
+        var errors = new List<string>();
+        var consoleErrors = new List<string>();
+        var page = await NewParticipantAsync(browser, errors, consoleErrors);
+        page.SetDefaultTimeout(20_000);
+        await page.GotoAsync(app.BaseUrl);
+        await CreateRoomAsync(page, "Sala documentos E2E", password: null);
+        await WaitForRoomAsync(page);
+        await OpenChatAsync(page);
+
+        // As bibliotecas só são baixadas quando um documento é aberto.
+        Assert.True(await page.EvaluateAsync<bool>(
+            "() => typeof window.docx === 'undefined' && typeof window.XLSX === 'undefined'"));
+
+        await page.SetInputFilesAsync("[data-chat-file-input]", new FilePayload
+        {
+            Name = "contrato.docx",
+            MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            Buffer = BuildDocx("Ola DOCX cliente")
+        });
+
+        var docxLink = page.Locator(".chat-attachment-file")
+            .Filter(new LocatorFilterOptions { HasText = "contrato.docx" });
+        await docxLink.WaitForAsync();
+        await docxLink.ClickAsync();
+
+        var docxViewer = page.Locator(".attachment-viewer");
+        await docxViewer.WaitForAsync();
+        Assert.Contains("Documento Word", await docxViewer.Locator(".attachment-viewer-subtitle").InnerTextAsync());
+        await page.WaitForFunctionAsync(
+            "() => (document.querySelector('.attachment-viewer-docx')?.innerText || '').includes('Ola DOCX cliente')");
+        Assert.True(await page.EvaluateAsync<bool>("() => typeof window.docx === 'object'"));
+
+        await page.Keyboard.PressAsync("Escape");
+        await docxViewer.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
+
+        await page.SetInputFilesAsync("[data-chat-file-input]", new FilePayload
+        {
+            Name = "planilha.xlsx",
+            MimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Buffer = BuildXlsx("Dados", "Produto", "42")
+        });
+
+        var sheetLink = page.Locator(".chat-attachment-file")
+            .Filter(new LocatorFilterOptions { HasText = "planilha.xlsx" });
+        await sheetLink.WaitForAsync();
+        await sheetLink.ClickAsync();
+
+        var sheetViewer = page.Locator(".attachment-viewer");
+        await sheetViewer.WaitForAsync();
+        Assert.Contains("Planilha", await sheetViewer.Locator(".attachment-viewer-subtitle").InnerTextAsync());
+        await page.WaitForFunctionAsync(
+            "() => (document.querySelector('.attachment-viewer-sheet')?.innerText || '').includes('Produto') && " +
+            "(document.querySelector('.attachment-viewer-sheet')?.innerText || '').includes('42')");
+        Assert.Equal(1, await sheetViewer.Locator(".attachment-viewer-sheet thead").CountAsync());
+        Assert.True(await page.EvaluateAsync<bool>("() => typeof window.XLSX === 'object'"));
+
+        await page.Keyboard.PressAsync("Escape");
+        await sheetViewer.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Detached });
+        await LeaveRoomAsync(page);
+
+        Assert.Empty(errors);
+        Assert.Empty(consoleErrors);
+    }
+
+    private static byte[] BuildZip(params (string Name, string Content)[] entries)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in entries)
+            {
+                var entry = archive.CreateEntry(name);
+                using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+                writer.Write(content);
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    private static byte[] BuildDocx(string text) => BuildZip(
+        ("[Content_Types].xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+            </Types>
+            """),
+        ("_rels/.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+            </Relationships>
+            """),
+        ("word/document.xml", $"""
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+              <w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body>
+            </w:document>
+            """));
+
+    private static byte[] BuildXlsx(string sheetName, string label, string number) => BuildZip(
+        ("[Content_Types].xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+              <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+            </Types>
+            """),
+        ("_rels/.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+            </Relationships>
+            """),
+        ("xl/workbook.xml", $"""
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <sheets><sheet name="{sheetName}" sheetId="1" r:id="rId1"/></sheets>
+            </workbook>
+            """),
+        ("xl/_rels/workbook.xml.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+            </Relationships>
+            """),
+        ("xl/worksheets/sheet1.xml", $"""
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <sheetData>
+                <row r="1">
+                  <c r="A1" t="inlineStr"><is><t>{label}</t></is></c>
+                  <c r="B1"><v>{number}</v></c>
+                </row>
+              </sheetData>
+            </worksheet>
+            """));
 
     private static string RepositoryFile(string relativePath)
     {

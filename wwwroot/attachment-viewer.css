@@ -391,3 +391,148 @@ html.attachment-viewer-open body {
         font-size: 0.66rem;
     }
 }
+
+/* ---------- Previas de documentos (DOCX e planilhas) no cliente ---------- */
+
+.attachment-viewer-document {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.attachment-viewer-document .attachment-viewer-loading {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+}
+
+.attachment-viewer-docx {
+    overflow: auto;
+    padding: 0.2rem 0.2rem 0.7rem;
+}
+
+.attachment-viewer-docx .docx-wrapper {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.2rem 0 0.7rem !important;
+    background: transparent !important;
+}
+
+.attachment-viewer-docx .docx-wrapper > section.docx {
+    margin: 0 auto !important;
+    max-width: 100%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+}
+
+.attachment-viewer-spreadsheet {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    overflow: hidden;
+}
+
+.attachment-viewer-sheet-tabs {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.attachment-viewer-sheet-tab {
+    padding: 0.3rem 0.6rem;
+    border: 1px solid rgba(247, 243, 235, 0.14);
+    border-radius: 0.45rem;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(247, 243, 235, 0.75);
+    font: inherit;
+    font-size: 0.58rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.attachment-viewer-sheet-tab:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f7f3eb;
+}
+
+.attachment-viewer-sheet-tab.is-selected {
+    border-color: #cdf27c;
+    background: rgba(205, 242, 124, 0.16);
+    color: #f7f3eb;
+}
+
+.attachment-viewer-sheet-tab:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #cdf27c;
+}
+
+.attachment-viewer-sheet-host {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid rgba(247, 243, 235, 0.1);
+    border-radius: 0.55rem;
+    background: #07110e;
+}
+
+.attachment-viewer-sheet {
+    border-collapse: separate;
+    border-spacing: 0;
+    color: #e9f1eb;
+    font-size: 0.6rem;
+    line-height: 1.4;
+}
+
+.attachment-viewer-sheet th,
+.attachment-viewer-sheet td {
+    max-width: 18rem;
+    padding: 0.26rem 0.5rem;
+    overflow: hidden;
+    border-right: 1px solid rgba(247, 243, 235, 0.08);
+    border-bottom: 1px solid rgba(247, 243, 235, 0.08);
+    text-align: left;
+    text-overflow: ellipsis;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.attachment-viewer-sheet thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #10261f;
+    color: rgba(247, 243, 235, 0.7);
+    font-weight: 650;
+    text-align: center;
+}
+
+.attachment-viewer-sheet tbody th.attachment-viewer-sheet-row {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #0c1d18;
+    color: rgba(247, 243, 235, 0.45);
+    font-weight: 600;
+    text-align: right;
+}
+
+.attachment-viewer-sheet thead th.attachment-viewer-sheet-corner {
+    left: 0;
+    z-index: 3;
+    background: #10261f;
+}
+
+.attachment-viewer-document-note {
+    flex: 0 0 auto;
+    margin: 0;
+    color: rgba(247, 243, 235, 0.55);
+    font-size: 0.56rem;
+    line-height: 1.4;
+}
+
+.attachment-viewer-document-note:empty {
+    display: none;
+}
