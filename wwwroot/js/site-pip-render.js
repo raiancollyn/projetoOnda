@@ -256,8 +256,11 @@
                 const speakingCard = pipSpeakingCard(session.selfId);
                 if (speakingCard) {
                     const nextTarget = pipTargetFromCard(speakingCard);
-                    if (nextTarget && nextTarget.id) {
+                    if (nextTarget && nextTarget.id && nextTarget.id !== session.target?.id) {
                         session.target = nextTarget;
+                        if (typeof Onda.refreshStageVideos === "function") {
+                            Onda.refreshStageVideos();
+                        }
                     }
                 }
             }

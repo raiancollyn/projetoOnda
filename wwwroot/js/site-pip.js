@@ -7,7 +7,105 @@
     let pipTarget = null;
     let documentPipSession = null;
     let desktopPipSession = null;
+    let pipStateRef = null;
+    let pipStateKnown = false;
+    let lastPipActive = false;
+    let lastPipTargetId = "";
+    let windowMinimized = false;
 
+    function activePipSession() {
+        return pipSession || documentPipSession || desktopPipSession || null;
+    }
+
+    function refreshStageVideos() {
+        if (typeof Onda.refreshStageVideos === "function") {
+            Onda.refreshStageVideos();
+        }
+    }
+
+    // O palco consulta isto antes de anexar cada vídeo. Com PiP ativo apenas
+    // o alvo do PiP continua processado; com a janela minimizada/aba oculta,
+    // nenhum vídeo do palco é processado.
+    Onda.shouldProcessStageVideo = (peerId) => {
+        const session = activePipSession();
+        if (session) {
+            return Boolean(peerId) && session.target?.id === peerId;
+        }
+
+        return !(windowMinimized || document.hidden);
+    };
+
+    function notifyPipState() {
+        const session = activePipSession();
+        const active = Boolean(session);
+        const targetId = active ? String(session.target?.id || "") : "";
+        document.documentElement.classList.toggle("onda-pip-active", active);
+        refreshStageVideos();
+
+        if (pipStateKnown && active === lastPipActive && targetId === lastPipTargetId) {
+            return;
+        }
+
+        pipStateKnown = true;
+        lastPipActive = active;
+        lastPipTargetId = targetId;
+
+        if (pipStateRef) {
+            pipStateRef.invokeMethodAsync("OnPipStateChanged", active, targetId).catch(() => {
+                // O circuito do Blazor pode estar reconectando.
+            });
+        }
+    }
+
+    Onda.registerPipStateListener = (ref) => {
+        pipStateRef = ref || null;
+    };
+
+    Onda.closeActivePip = async () => {
+        try {
+            // Sai do PiP nativo antes de remover o elemento de vídeo da sessão.
+            if (document.pictureInPictureElement) {
+                try {
+                    await document.exitPictureInPicture();
+                } catch {
+                    // O navegador pode ter encerrado o PiP antes.
+                }
+            }
+            if (pipSession) {
+                stopParticipantPip();
+            }
+            if (desktopPipSession) {
+                stopDesktopPip(true);
+            }
+            if (documentPipSession) {
+                try {
+                    window.documentPictureInPicture?.window?.close();
+                } catch {
+                    // A janela já pode estar fechada.
+                }
+                stopDocumentPip();
+            }
+        } finally {
+            notifyPipState();
+        }
+
+        return true;
+    };
+
+    document.addEventListener("visibilitychange", () => {
+        refreshStageVideos();
+    });
+
+    if (window.ondaDesktop?.onWindowMinimized) {
+        try {
+            window.ondaDesktop.onWindowMinimized((minimized) => {
+                windowMinimized = Boolean(minimized);
+                refreshStageVideos();
+            });
+        } catch {
+            // O bridge pode não expor o evento em versões antigas do desktop.
+        }
+    }
 
     function stopParticipantPip() {
         const session = pipSession;
@@ -23,6 +121,7 @@
         session.video.srcObject = null;
         session.video.remove();
         session.canvas.remove();
+        notifyPipState();
     }
 
     async function startParticipantPip(target) {
@@ -86,6 +185,7 @@
         };
         pipSession = session;
         pipTarget = target;
+        notifyPipState();
 
         const draw = () => {
             if (pipSession !== session) {
@@ -122,6 +222,7 @@
         } catch {
             // A janela já pode ter sido destruída.
         }
+        notifyPipState();
     }
 
     function stopDesktopPip(closeWindow = false) {
@@ -140,6 +241,7 @@
                 // A janela já pode ter sido fechada.
             }
         }
+        notifyPipState();
     }
 
     async function startDesktopPip(target) {
@@ -167,6 +269,7 @@
         };
         desktopPipSession = session;
         pipTarget = target;
+        notifyPipState();
 
         session.unsubscribe = window.ondaDesktop.onPipClosed?.(() => {
             if (desktopPipSession === session) {
@@ -444,8 +547,9 @@
                     session.lastRotation = now;
                     const speakingCard = pipRender.pipSpeakingCard(session.selfId);
                     const nextTarget = pipRender.pipTargetFromCard(speakingCard);
-                    if (nextTarget?.id) {
+                    if (nextTarget?.id && nextTarget.id !== session.target?.id) {
                         session.target = nextTarget;
+                        refreshStageVideos();
                     }
                 }
             }
@@ -509,6 +613,7 @@
             height: 300
         });
         buildDocumentPip(pipWindow, target);
+        notifyPipState();
         return true;
     }
 
@@ -561,6 +666,10 @@
             desktopPipSession.follow = pipTarget ? pipTarget.follow : true;
             desktopPipSession.selfId = pipTarget ? pipTarget.selfId : desktopPipSession.selfId;
             desktopPipSession.lastRotation = 0;
+        }
+
+        if (activePipSession()) {
+            notifyPipState();
         }
     }
 

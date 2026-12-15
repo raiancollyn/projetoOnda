@@ -490,3 +490,106 @@
         right: 4.9rem;
     }
 }
+
+/* ---------- Prevía local da própria tela ---------- */
+
+.media-tile-self-preview {
+    cursor: default;
+}
+
+.media-tile-self-preview .self-preview-copy {
+    gap: 0.5rem;
+    text-align: center;
+    padding: 0.75rem;
+}
+
+.media-tile-self-preview .self-preview-copy strong {
+    font-size: 0.78rem;
+    font-weight: 650;
+    color: rgba(247, 243, 235, 0.92);
+}
+
+.media-tile-self-preview .self-preview-copy > span:last-child:not(.self-preview-icon) {
+    max-width: 26rem;
+    font-size: 0.6rem;
+    line-height: 1.45;
+    color: rgba(247, 243, 235, 0.5);
+}
+
+.self-preview-icon {
+    display: grid;
+    place-items: center;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(205, 242, 124, 0.22);
+    background: rgba(205, 242, 124, 0.09);
+    color: #d9ff8f;
+}
+
+.media-tile.is-thumbnail .self-preview-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+}
+
+.media-self-preview-button {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: 4rem;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid rgba(247, 243, 235, 0.16);
+    border-radius: 999px;
+    background: rgba(7, 17, 14, 0.82);
+    color: rgba(247, 243, 235, 0.9);
+    font-size: 0.64rem;
+    font-weight: 620;
+    line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.media-self-preview-button:hover,
+.media-self-preview-button:focus-visible {
+    border-color: rgba(205, 242, 124, 0.42);
+    background: rgba(16, 36, 29, 0.94);
+}
+
+.media-self-preview-button.is-hide {
+    left: auto;
+    right: 0.65rem;
+    top: 3.05rem;
+    bottom: auto;
+    transform: none;
+}
+
+.media-self-preview-button.is-compact {
+    left: auto;
+    right: 0.3rem;
+    top: auto;
+    bottom: 0.3rem;
+    transform: none;
+    padding: 0.32rem;
+    border-radius: 50%;
+}
+
+html[data-theme="light"] .media-tile-self-preview .self-preview-copy strong {
+    color: rgba(16, 36, 29, 0.92);
+}
+
+html[data-theme="light"] .media-tile-self-preview .self-preview-copy > span:last-child:not(.self-preview-icon) {
+    color: rgba(16, 36, 29, 0.58);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-self-preview-button {
+        transition: none;
+    }
+}

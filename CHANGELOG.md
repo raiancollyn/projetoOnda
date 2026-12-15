@@ -8,6 +8,12 @@ versionamento semântico quando publica apps.
 
 ### Adicionado
 
+- Presets **Jogo** (720p60, 8 Mbps, H.264) e **Jogo HD** (1080p60, 12 Mbps, H.264).
+- Detecção de encoder H.264 em hardware no codec Automático, com fallback para o padrão do navegador.
+- Camadas explícitas de screen share no LiveKit e qualidade adaptativa por tile (miniaturas em camada menor).
+- Diagnóstico no palco para quem transmite: resolução, FPS, bitrate, codec e limitação (CPU/banda).
+- Prévia local da própria tela oculta por padrão, com botão **Mostrar transmissão**.
+- Pausa dos vídeos do palco quando a aba/janela está oculta ou minimizada e quando o PiP está ativo, com placeholder e botão para fechar o PiP.
 - Reações rápidas na sala, com animação e anúncio para leitores de tela.
 - Levantar a mão por participante, com indicador no painel de pessoas.
 - Qualidade da conexão por participante (LiveKit e mesh via WebRTC stats).

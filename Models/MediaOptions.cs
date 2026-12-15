@@ -85,6 +85,8 @@ public sealed class LiveKitOptions
 public sealed class ScreenShareQuality
 {
     public const string PresetFluid = "fluid";
+    public const string PresetGame = "game";
+    public const string PresetGameHd = "game-hd";
     public const string PresetBalanced = "balanced";
     public const string PresetSharp = "sharp";
     public const string PresetCustom = "custom";
@@ -103,6 +105,8 @@ public sealed class ScreenShareQuality
     public string Summary => Preset switch
     {
         PresetFluid => "Fluida · 720p · 60 fps",
+        PresetGame => "Jogo · 720p · 60 fps",
+        PresetGameHd => "Jogo HD · 1080p · 60 fps",
         PresetSharp => "Nítida · 1440p · 30 fps",
         PresetBalanced => "Equilibrada · 1080p · 30 fps",
         _ => $"{Height}p · {FrameRate} fps · {BitrateKbps / 1000d:0.#} Mbps"
@@ -131,7 +135,7 @@ public sealed class ScreenShareQuality
         ContentMode = string.Equals(ContentMode, "motion", StringComparison.OrdinalIgnoreCase)
             ? "motion"
             : "detail";
-        Preset = Preset is PresetFluid or PresetBalanced or PresetSharp or PresetCustom
+        Preset = Preset is PresetFluid or PresetGame or PresetGameHd or PresetBalanced or PresetSharp or PresetCustom
             ? Preset
             : PresetCustom;
 
@@ -147,6 +151,24 @@ public sealed class ScreenShareQuality
             FrameRate = 60,
             BitrateKbps = 4000,
             Codec = "auto",
+            ContentMode = "motion"
+        },
+        PresetGame => new ScreenShareQuality
+        {
+            Preset = PresetGame,
+            Height = 720,
+            FrameRate = 60,
+            BitrateKbps = 8000,
+            Codec = "h264",
+            ContentMode = "motion"
+        },
+        PresetGameHd => new ScreenShareQuality
+        {
+            Preset = PresetGameHd,
+            Height = 1080,
+            FrameRate = 60,
+            BitrateKbps = 12000,
+            Codec = "h264",
             ContentMode = "motion"
         },
         PresetSharp => new ScreenShareQuality

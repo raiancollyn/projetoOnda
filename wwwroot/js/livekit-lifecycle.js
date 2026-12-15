@@ -39,6 +39,10 @@ import {
     unpublishLocalTrack
 } from "./livekit-peers.js";
 import { installViewerVisibility, removeViewerVisibility } from "./livekit-viewer.js";
+import { detectPreferredHardwareCodec } from "./codec-support.js";
+
+let stageRefreshHook = null;
+
 export async function initialize(ref, roomCode, guestId, config = {}) {
     if (state.initialized) {
         await disposeRoom();
@@ -56,6 +60,15 @@ export async function initialize(ref, roomCode, guestId, config = {}) {
     state.local = createLocalState();
     state.initialized = true;
     state.reconnectInProgress = false;
+
+    // Prepara a detecção de codec em hardware para o modo "auto" e registra o
+    // hook que o palco/PiP usa para reanexar ou soltar vídeos sob demanda.
+    void detectPreferredHardwareCodec();
+    stageRefreshHook = () => {
+        syncMediaElements();
+    };
+    const ondaModules = window.OndaModules = window.OndaModules || {};
+    ondaModules.refreshStageVideos = stageRefreshHook;
 
     if (!state.roomId || !state.selfId) {
         notifyError("connection", "Não foi possível identificar esta sala.");
@@ -342,6 +355,10 @@ async function attemptReconnect() {
 
 export async function disposeRoom() {
     state.initialized = false;
+    if (window.OndaModules?.refreshStageVideos === stageRefreshHook) {
+        window.OndaModules.refreshStageVideos = null;
+    }
+    stageRefreshHook = null;
     if (state.reconnectTimer) {
         window.clearTimeout(state.reconnectTimer);
         state.reconnectTimer = null;

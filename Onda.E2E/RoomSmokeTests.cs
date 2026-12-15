@@ -79,7 +79,7 @@ public sealed class RoomSmokeTests(OndaAppFixture app) : IClassFixture<OndaAppFi
                      "getCameraCapabilities", "getScreenCapabilities",
                      "setCameraQuality", "setScreenQuality", "connectPeer", "receiveSignal",
                      "disconnectPeer", "setPeerVolume", "resumeAudioPlayback",
-                     "syncMediaElements", "getDiagnostics"
+                     "syncMediaElements", "getDiagnostics", "getScreenShareStats"
                  })
         {
             Assert.Contains(expected, meshExports);

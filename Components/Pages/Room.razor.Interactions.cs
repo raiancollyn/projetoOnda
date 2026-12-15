@@ -231,4 +231,122 @@ public partial class Room
             6000);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Mostra ou esconde a própria transmissão no palco. Escondida, o elemento
+    /// &lt;video&gt; nem é renderizado; a captura e o envio continuam normais.
+    /// </summary>
+    private void ToggleSelfScreenPreview()
+    {
+        _showSelfScreenPreview = !_showSelfScreenPreview;
+        Announce(_showSelfScreenPreview
+            ? "Prévia da sua transmissão visível."
+            : "Prévia da sua transmissão oculta.");
+    }
+
+    [JSInvokable]
+    public Task OnPipStateChanged(bool active, string targetId)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_pipActive != active)
+        {
+            _pipActive = active;
+        }
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ClosePipAndShowStageAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("onda.closeActivePip");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Se o PiP já fechou, o palco volta mesmo assim.
+        }
+
+        _pipActive = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void StartScreenStatsLoop()
+    {
+        if (_screenStatsTask is { IsCompleted: false })
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _screenStatsCts = cts;
+        _screenStatsTask = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cts.Token))
+                {
+                    if (_disposed || !_localScreenOn)
+                    {
+                        break;
+                    }
+
+                    await RefreshScreenShareStatsAsync();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // O compartilhamento terminou ou a página fechou.
+            }
+        });
+    }
+
+    private void StopScreenStatsLoop()
+    {
+        var cts = _screenStatsCts;
+        _screenStatsCts = null;
+        _screenStatsTask = null;
+        _screenStats = null;
+        try
+        {
+            cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Já encerrado.
+        }
+    }
+
+    private async Task RefreshScreenShareStatsAsync()
+    {
+        var module = _jsModule;
+        if (module is null)
+        {
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            if (_disposed || !_localScreenOn)
+            {
+                return;
+            }
+
+            try
+            {
+                _screenStats = await module.InvokeAsync<ScreenShareStatsView?>("getScreenShareStats");
+                StateHasChanged();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException
+                or InvalidOperationException or ObjectDisposedException or TaskCanceledException)
+            {
+                // O módulo pode ter sido descarregado ao trocar de modo.
+            }
+        });
+    }
 }

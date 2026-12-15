@@ -565,6 +565,10 @@ export function syncMediaElements() {
         return;
     }
 
+    const shouldProcess = typeof window.OndaModules?.shouldProcessStageVideo === "function"
+        ? window.OndaModules.shouldProcessStageVideo
+        : () => true;
+
     const videos = document.querySelectorAll("video[data-peer-id]");
     for (const video of videos) {
         const peerId = video.dataset.peerId;
@@ -572,11 +576,14 @@ export function syncMediaElements() {
             continue;
         }
 
+        const allowed = shouldProcess(peerId, video);
         let stream = null;
-        if (peerId === state.selfId) {
-            stream = state.local.presentationStream;
-        } else {
-            stream = state.peers.get(peerId)?.remote.videoStream || null;
+        if (allowed) {
+            if (peerId === state.selfId) {
+                stream = state.local.presentationStream;
+            } else {
+                stream = state.peers.get(peerId)?.remote.videoStream || null;
+            }
         }
 
         if (video.srcObject !== stream) {

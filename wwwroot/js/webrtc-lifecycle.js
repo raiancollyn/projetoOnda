@@ -20,8 +20,12 @@ import {
 import {
     closePeer,
     removeRemoteAudio,
-    playAllRemoteAudio
+    playAllRemoteAudio,
+    syncMediaElements
 } from "./webrtc-peers.js";
+import { detectPreferredHardwareCodec } from "./codec-support.js";
+
+let stageRefreshHook = null;
 export function initialize(ref, room, guestId, config = {}) {
     if (state.initialized) {
         disposeRoom();
@@ -36,6 +40,13 @@ export function initialize(ref, room, guestId, config = {}) {
     state.peerConnectionConfig = buildPeerConnectionConfig(config?.iceServers);
     state.local = createLocalState();
     state.initialized = true;
+
+    void detectPreferredHardwareCodec();
+    stageRefreshHook = () => {
+        syncMediaElements();
+    };
+    const ondaModules = window.OndaModules = window.OndaModules || {};
+    ondaModules.refreshStageVideos = stageRefreshHook;
 
     if (!state.roomId || !state.selfId) {
         notifyError("connection", "Não foi possível identificar esta sala.");
@@ -72,6 +83,10 @@ export function initialize(ref, room, guestId, config = {}) {
 
 export function disposeRoom() {
     state.initialized = false;
+    if (window.OndaModules?.refreshStageVideos === stageRefreshHook) {
+        window.OndaModules.refreshStageVideos = null;
+    }
+    stageRefreshHook = null;
     stopQualityReporter();
     stopHeartbeat();
     removePageLifecycle();

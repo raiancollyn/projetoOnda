@@ -629,3 +629,115 @@
     background: rgba(205, 242, 124, 0.13);
 }
 
+
+/* ---------- Diagnosticos do compartilhamento ---------- */
+
+.stage-area {
+    position: relative;
+}
+
+.stage-stats {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    margin: 0 0.72rem 0.55rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid rgba(205, 242, 124, 0.16);
+    border-radius: 0.65rem;
+    background: rgba(205, 242, 124, 0.06);
+    color: rgba(234, 255, 191, 0.86);
+    font-size: 0.6rem;
+    line-height: 1.35;
+}
+
+.stage-stats-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.stage-stats.is-warning {
+    border-color: rgba(255, 196, 120, 0.3);
+    background: rgba(255, 170, 80, 0.09);
+    color: #ffe0b8;
+}
+
+.stage-stats-warning {
+    font-weight: 600;
+    color: #ffd08f;
+}
+
+/* ---------- Placeholder do PiP ---------- */
+
+.stage-pip-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 1.5rem;
+    border-radius: inherit;
+    background: rgba(5, 15, 12, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    text-align: center;
+    color: rgba(247, 243, 235, 0.9);
+}
+
+.stage-pip-icon {
+    display: grid;
+    place-items: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(205, 242, 124, 0.24);
+    background: rgba(205, 242, 124, 0.1);
+    color: #d9ff8f;
+}
+
+.stage-pip-overlay strong {
+    font-size: 1rem;
+    font-weight: 680;
+}
+
+.stage-pip-overlay p {
+    max-width: 28rem;
+    margin: 0;
+    font-size: 0.68rem;
+    line-height: 1.5;
+    color: rgba(247, 243, 235, 0.58);
+}
+
+.stage-pip-close {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+}
+
+html[data-theme="light"] .stage-pip-overlay {
+    background: rgba(247, 243, 235, 0.9);
+    color: rgba(16, 36, 29, 0.92);
+}
+
+html[data-theme="light"] .stage-pip-overlay p {
+    color: rgba(16, 36, 29, 0.62);
+}
+
+html[data-theme="light"] .stage-stats {
+    color: #355314;
+}
+
+html[data-theme="light"] .stage-stats.is-warning {
+    color: #7a4a12;
+}
+
+html[data-theme="light"] .stage-stats-warning {
+    color: #8a4c0d;
+}

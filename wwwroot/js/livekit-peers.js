@@ -35,19 +35,10 @@ export function handleTrackSubscribed(track, publication, participant) {
             detachRemoteVideo(existing.track);
         }
 
-        // Screen shares are usually text-heavy; favor resolution over the
-        // adaptive stream's automatic layer choice. Cameras still adapt.
-        if (publication?.source === Track.Source.ScreenShare) {
-            try {
-                publication.setVideoQuality(VideoQuality.HIGH);
-            } catch {
-                // Older clients may not support manual state.quality selection.
-            }
-        }
-
         state.remoteVideos.set(key, {
             track,
-            source: publication?.source || Track.Source.Camera
+            source: publication?.source || Track.Source.Camera,
+            publication: publication || null
         });
         syncMediaElements();
         return;
@@ -345,10 +336,37 @@ export function getVolume(peerId, channel) {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : DEFAULT_VOLUME;
 }
 
+function applyAdaptiveScreenQuality(video, publication) {
+    if (!publication ||
+        publication.source !== Track.Source.ScreenShare ||
+        typeof publication.setVideoQuality !== "function") {
+        return;
+    }
+
+    // Miniatura/rail recebem uma camada menor; a tela em foco pede a máxima.
+    // O adaptiveStream continua limitando a camada pelo tamanho real do tile.
+    const thumbnail = Boolean(video.closest(".media-tile.is-thumbnail, .focus-rail-item"));
+    const desired = thumbnail ? VideoQuality.MEDIUM : VideoQuality.HIGH;
+    if (video.__ondaScreenQuality === desired) {
+        return;
+    }
+
+    try {
+        publication.setVideoQuality(desired);
+        video.__ondaScreenQuality = desired;
+    } catch {
+        // Clients antigos podem não suportar seleção manual de qualidade.
+    }
+}
+
 export function syncMediaElements(force = false) {
     if (!state.initialized) {
         return;
     }
+
+    const shouldProcess = typeof window.OndaModules?.shouldProcessStageVideo === "function"
+        ? window.OndaModules.shouldProcessStageVideo
+        : () => true;
 
     for (const video of document.querySelectorAll("video[data-peer-id]")) {
         const peerId = video.dataset.peerId;
@@ -356,18 +374,28 @@ export function syncMediaElements(force = false) {
             continue;
         }
 
-        let targetTrack = null;
         const mediaKind = video.dataset.mediaKind || "camera";
-        if (peerId === state.selfId) {
-            targetTrack = mediaKind === "screen"
-                ? state.local.screenVideoTrack
-                : state.local.cameraTrack;
-        } else {
-            targetTrack = state.remoteVideos.get(`${peerId}:${mediaKind}`)?.track || null;
+        const allowed = shouldProcess(peerId, video);
+        let targetTrack = null;
+        let publication = null;
+
+        if (allowed) {
+            if (peerId === state.selfId) {
+                targetTrack = mediaKind === "screen"
+                    ? state.local.screenVideoTrack
+                    : state.local.cameraTrack;
+            } else {
+                const entry = state.remoteVideos.get(`${peerId}:${mediaKind}`);
+                targetTrack = entry?.track || null;
+                publication = entry?.publication || null;
+            }
         }
 
         const previousTrack = video.__ondaLiveKitTrack || null;
         if (previousTrack === targetTrack && !force) {
+            if (allowed && publication) {
+                applyAdaptiveScreenQuality(video, publication);
+            }
             continue;
         }
 
@@ -378,6 +406,7 @@ export function syncMediaElements(force = false) {
                 // Already detached.
             }
             video.__ondaLiveKitTrack = null;
+            video.__ondaScreenQuality = null;
             video.classList.remove("has-stream");
         }
 
@@ -389,6 +418,9 @@ export function syncMediaElements(force = false) {
                 targetTrack.attach(video);
                 video.muted = true;
                 video.__ondaLiveKitTrack = targetTrack;
+                if (publication) {
+                    applyAdaptiveScreenQuality(video, publication);
+                }
                 video.play().then(markReady).catch(() => {
                     // Video elements are muted; playback is normally allowed.
                 });

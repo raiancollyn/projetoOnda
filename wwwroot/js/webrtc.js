@@ -37,3 +37,4 @@ export {
     syncMediaElements,
     getDiagnostics
 } from "./webrtc-peers.js";
+export { getScreenShareStats } from "./webrtc-stats.js";

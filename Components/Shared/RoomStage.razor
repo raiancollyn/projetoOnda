@@ -137,6 +137,26 @@ else if (AudioBlocked)
             </div>
         </div>
 
+        @if (LocalScreenOn && ScreenStats is ScreenShareStatsView stats)
+        {
+            <div class="stage-stats @(stats.Limitation is "cpu" or "bandwidth" ? "is-warning" : null)"
+                 role="status"
+                 data-stage-stats="@stats.Limitation">
+                <span class="stage-stats-main">
+                    <Icon Name="screen" Size="13" />
+                    @FormatStats(stats)
+                </span>
+                @if (stats.Limitation == "cpu")
+                {
+                    <span class="stage-stats-warning">CPU limitando o encode — reduza a resolução/FPS (ex.: preset Jogo 720p60).</span>
+                }
+                else if (stats.Limitation == "bandwidth")
+                {
+                    <span class="stage-stats-warning">Banda limitando o envio — reduza o bitrate ou use uma rede melhor.</span>
+                }
+            </div>
+        }
+
         @if (FocusedParticipant is ParticipantView focused)
         {
             @if (FocusedHasMedia)
@@ -146,8 +166,10 @@ else if (AudioBlocked)
                         <RoomMediaTile Participant="focused"
                                         IsSelf="@(focused.Id == GuestId)"
                                         IsFeatured="true"
+                                        SelfPreviewVisible="SelfPreviewVisible"
                                         FitOverride="MediaFit"
                                         OnFitChanged="OnSetMediaFit"
+                                        OnToggleSelfPreview="OnToggleSelfPreview"
                                         OnFocus="OnFocusShare" />
                     </div>
                     @if (OtherShares.Count > 0)
@@ -159,8 +181,10 @@ else if (AudioBlocked)
                                     <RoomMediaTile Participant="share"
                                                     IsSelf="@(share.Id == GuestId)"
                                                     IsThumbnail="true"
+                                                    SelfPreviewVisible="SelfPreviewVisible"
                                                     FitOverride="MediaFit"
                                                     OnFitChanged="OnSetMediaFit"
+                                                    OnToggleSelfPreview="OnToggleSelfPreview"
                                                     OnFocus="OnFocusShare" />
                                 </div>
                             }
@@ -200,8 +224,10 @@ else if (AudioBlocked)
                                     <RoomMediaTile Participant="share"
                                                     IsSelf="@(share.Id == GuestId)"
                                                     IsThumbnail="true"
+                                                    SelfPreviewVisible="SelfPreviewVisible"
                                                     FitOverride="MediaFit"
                                                     OnFitChanged="OnSetMediaFit"
+                                                    OnToggleSelfPreview="OnToggleSelfPreview"
                                                     OnFocus="OnFocusShare" />
                                 </div>
                             }
@@ -220,8 +246,10 @@ else if (AudioBlocked)
                         <RoomMediaTile Participant="share"
                                         IsSelf="@(share.Id == GuestId)"
                                         CanFocus="@(Shares.Count > 1)"
+                                        SelfPreviewVisible="SelfPreviewVisible"
                                         FitOverride="MediaFit"
                                         OnFitChanged="OnSetMediaFit"
+                                        OnToggleSelfPreview="OnToggleSelfPreview"
                                         OnFocus="OnFocusShare" />
                     </div>
                 }
@@ -367,6 +395,22 @@ else if (AudioBlocked)
             }
         </div>
     }
+
+    @if (PipActive)
+    {
+        <div class="stage-pip-overlay" role="status" data-stage-pip-overlay>
+            <span class="stage-pip-icon" aria-hidden="true"><Icon Name="pip" Size="26" /></span>
+            <strong>O PiP está ativado</strong>
+            <p>Os vídeos do palco pausaram para não serem processados duas vezes. O PiP continua recebendo a transmissão.</p>
+            <button type="button"
+                    class="button button-accent stage-pip-close"
+                    data-stage-pip-close
+                    @onclick="() => OnClosePip.InvokeAsync()">
+                <Icon Name="x" Size="15" />
+                Fechar PiP e voltar os vídeos
+            </button>
+        </div>
+    }
 </div>
 
 @code {
@@ -401,6 +445,9 @@ else if (AudioBlocked)
     [Parameter] public ParticipantView? PipTarget { get; set; }
     [Parameter] public bool PipFollowsActiveSpeaker { get; set; }
     [Parameter] public ParticipantView? PinnedPipParticipant { get; set; }
+    [Parameter] public bool PipActive { get; set; }
+    [Parameter] public ScreenShareStatsView? ScreenStats { get; set; }
+    [Parameter] public bool SelfPreviewVisible { get; set; }
     [Parameter] public string? ActionPending { get; set; }
     [Parameter] public string ScreenChannel { get; set; } = "screen";
     [Parameter] public Func<string, string, int> GetVolume { get; set; } = (_, _) => 80;
@@ -412,6 +459,8 @@ else if (AudioBlocked)
     [Parameter] public EventCallback OnClearFocus { get; set; }
     [Parameter] public EventCallback OnTogglePinnedPip { get; set; }
     [Parameter] public EventCallback OnTogglePip { get; set; }
+    [Parameter] public EventCallback OnClosePip { get; set; }
+    [Parameter] public EventCallback OnToggleSelfPreview { get; set; }
     [Parameter] public EventCallback OnSwitchScreen { get; set; }
     [Parameter] public EventCallback OnToggleScreenAudio { get; set; }
     [Parameter] public EventCallback OnToggleFullscreen { get; set; }
@@ -426,4 +475,27 @@ else if (AudioBlocked)
         args.Key is "Enter" or " " or "Spacebar"
             ? OnFocusParticipant.InvokeAsync(participantId)
             : Task.CompletedTask;
+
+    private static string FormatStats(ScreenShareStatsView stats)
+    {
+        var parts = new List<string>();
+        if (stats.Width > 0 && stats.Height > 0)
+        {
+            parts.Add($"{stats.Width}×{stats.Height}");
+        }
+        if (stats.Fps > 0)
+        {
+            parts.Add($"{stats.Fps:0.#} fps");
+        }
+        if (stats.Kbps > 0)
+        {
+            parts.Add($"{stats.Kbps / 1000d:0.0} Mbps");
+        }
+        if (!string.IsNullOrWhiteSpace(stats.Codec))
+        {
+            parts.Add(stats.Codec!);
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : "Coletando estatísticas...";
+    }
 }

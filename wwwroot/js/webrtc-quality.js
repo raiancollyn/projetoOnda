@@ -4,6 +4,7 @@ import {
     DEFAULT_CAMERA_QUALITY,
     ICE_CONFIG
 } from "./webrtc-shared.js";
+import { getCachedPreferredHardwareCodec } from "./codec-support.js";
 export function normalizeScreenQuality(value) {
     const input = value && typeof value === "object" ? value : {};
     const height = Number(input.height);
@@ -64,8 +65,18 @@ export function buildPeerConnectionConfig(iceServers) {
 }
 
 export function applyPreferredVideoCodec(transceiver) {
-    if (!transceiver?.setCodecPreferences || !state.screenQuality.codec || state.screenQuality.codec === "auto") {
+    if (!transceiver?.setCodecPreferences || !state.screenQuality.codec) {
         return;
+    }
+
+    let preferredCodec = state.screenQuality.codec;
+    if (preferredCodec === "auto") {
+        // No modo auto, usa H.264 em hardware quando a detecção já confirmou
+        // suporte; sem confirmação, mantém a escolha padrão do navegador.
+        preferredCodec = getCachedPreferredHardwareCodec();
+        if (!preferredCodec) {
+            return;
+        }
     }
 
     if (typeof RTCRtpSender === "undefined" || typeof RTCRtpSender.getCapabilities !== "function") {
@@ -83,7 +94,7 @@ export function applyPreferredVideoCodec(transceiver) {
         h264: "video/h264",
         av1: "video/av1"
     };
-    const targetMime = mimeTypes[state.screenQuality.codec];
+    const targetMime = mimeTypes[preferredCodec];
     if (!targetMime) {
         return;
     }

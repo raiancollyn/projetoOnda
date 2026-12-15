@@ -50,6 +50,24 @@
                     <small>movimento</small>
                 </button>
                 <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetGame ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetGame ? "true" : "false")"
+                        disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetGame))"
+                        @onclick="() => ApplyPresetAsync(ScreenShareQuality.PresetGame)">
+                    <span class="quality-preset-name">Jogo</span>
+                    <span>720p · 60 fps</span>
+                    <small>8 Mbps · movimento</small>
+                </button>
+                <button type="button"
+                        class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetGameHd ? "is-selected" : null)"
+                        aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetGameHd ? "true" : "false")"
+                        disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetGameHd))"
+                        @onclick="() => ApplyPresetAsync(ScreenShareQuality.PresetGameHd)">
+                    <span class="quality-preset-name">Jogo HD</span>
+                    <span>1080p · 60 fps</span>
+                    <small>12 Mbps · movimento</small>
+                </button>
+                <button type="button"
                         class="quality-preset @(ScreenDraft.Preset == ScreenShareQuality.PresetBalanced ? "is-selected" : null)"
                         aria-pressed="@(ScreenDraft.Preset == ScreenShareQuality.PresetBalanced ? "true" : "false")"
                         disabled="@(!IsScreenPresetAvailable(ScreenShareQuality.PresetBalanced))"
@@ -121,7 +139,7 @@
                         <small class="quality-field-hint">no próximo compartilhamento</small>
                     </span>
                     <select class="text-input" @bind="ScreenDraft.Codec" @bind:after="MarkCustomAsync">
-                        <option value="auto">Automático</option>
+                        <option value="auto">Automático (hardware se houver)</option>
                         <option value="vp8">VP8</option>
                         <option value="vp9">VP9</option>
                         <option value="h264">H.264</option>

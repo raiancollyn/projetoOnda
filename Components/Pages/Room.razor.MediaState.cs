@@ -601,10 +601,21 @@ public partial class Room
         {
             _localScreenAudioEnabled = false;
             _screenAudioWarningShown = false;
+            _showSelfScreenPreview = false;
         }
+
         else if (!wasScreenOn || (!hadScreenAudio && screenWithAudio))
         {
             _localScreenAudioEnabled = screenWithAudio;
+        }
+
+        if (_joined && screenOn)
+        {
+            StartScreenStatsLoop();
+        }
+        else
+        {
+            StopScreenStatsLoop();
         }
 
         if (screenOn && screenWithAudio)

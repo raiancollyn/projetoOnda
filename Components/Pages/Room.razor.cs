@@ -75,6 +75,12 @@ public partial class Room
     private bool _jsInitializing;
     private bool _attachmentUploaderReady;
     private string? _jsError;
+    private bool _pipActive;
+    private bool _pipStateListenerReady;
+    private bool _showSelfScreenPreview;
+    private ScreenShareStatsView? _screenStats;
+    private CancellationTokenSource? _screenStatsCts;
+    private Task? _screenStatsTask;
     private bool _audioBlocked;
     private string? _actionPending;
     private bool _settingsMenuOpen;

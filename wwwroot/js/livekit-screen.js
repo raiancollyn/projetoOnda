@@ -3,6 +3,7 @@ import {
     Room,
     RoomEvent,
     Track,
+    VideoPreset,
     VideoQuality,
     createLocalAudioTrack,
     createLocalVideoTrack,
@@ -17,6 +18,7 @@ import {
     stopLocalTrack
 } from "./livekit-shared.js";
 import { syncMediaElements, unpublishLocalTrack } from "./livekit-peers.js";
+import { detectPreferredHardwareCodec } from "./codec-support.js";
 function buildScreenCaptureOptions(allowAudio = true) {
     const withAudio = Boolean(allowAudio);
     const supported = navigator.mediaDevices?.getSupportedConstraints?.() || {};
@@ -43,7 +45,40 @@ function buildScreenCaptureOptions(allowAudio = true) {
     };
 }
 
-function buildScreenPublishOptions() {
+function buildScreenSimulcastLayers(quality) {
+    // Camadas baixas para miniaturas e espectadores com pouca banda. A camada
+    // principal continua sendo screenShareEncoding (preset escolhido).
+    const layers = [
+        new VideoPreset(640, 360, 300_000, 15, "low")
+    ];
+
+    if (quality.height >= 1080) {
+        const motion = quality.contentMode === "motion";
+        layers.push(new VideoPreset(
+            1280,
+            720,
+            motion ? 2_000_000 : 1_500_000,
+            motion ? 30 : 15,
+            "medium"
+        ));
+    }
+
+    return layers;
+}
+
+async function resolveScreenPublishCodec() {
+    if (state.quality.codec && state.quality.codec !== "auto") {
+        return state.quality.codec;
+    }
+
+    try {
+        return await detectPreferredHardwareCodec();
+    } catch {
+        return null;
+    }
+}
+
+function buildScreenPublishOptions(codec = null) {
     const options = {
         source: Track.Source.ScreenShare,
         name: "screen",
@@ -53,21 +88,36 @@ function buildScreenPublishOptions() {
             maxFramerate: state.quality.frameRate,
             priority: "high"
         },
+        screenShareSimulcastLayers: buildScreenSimulcastLayers(state.quality),
         degradationPreference: state.quality.contentMode === "motion"
             ? "maintain-framerate"
             : "maintain-resolution"
     };
 
-    if (state.quality.codec !== "auto") {
-        options.videoCodec = state.quality.codec;
+    if (codec) {
+        options.videoCodec = codec;
     }
 
     return options;
 }
 
 async function publishScreenTracks(videoTrack, audioTrack, audioEnabled = true) {
+    const autoSelected = !state.quality.codec || state.quality.codec === "auto";
+    let codec = await resolveScreenPublishCodec();
     try {
-        await state.room.localParticipant.publishTrack(videoTrack, buildScreenPublishOptions());
+        try {
+            await state.room.localParticipant.publishTrack(videoTrack, buildScreenPublishOptions(codec));
+        } catch (error) {
+            // Se o codec detectado não puder ser publicado nesta sala, volta ao
+            // padrão do LiveKit antes de desistir do compartilhamento.
+            if (!autoSelected || !codec) {
+                throw error;
+            }
+
+            console.warn("Onda: codec detectado falhou; usando o padrão do LiveKit.", error);
+            codec = null;
+            await state.room.localParticipant.publishTrack(videoTrack, buildScreenPublishOptions(null));
+        }
     } catch (error) {
         console.warn("Onda: screen video publish failed", error);
         stopLocalTrack(videoTrack);

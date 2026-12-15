@@ -48,3 +48,4 @@ export {
     setCameraQuality
 } from "./livekit-quality.js";
 export { getDiagnostics } from "./livekit-diagnostics.js";
+export { getScreenShareStats } from "./livekit-stats.js";

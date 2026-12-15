@@ -1088,6 +1088,8 @@
         getNativeOutputVolume: Onda.getNativeOutputVolume,
         setNativeOutputVolume: Onda.setNativeOutputVolume,
         registerAttachmentUploader: Onda.registerAttachmentUploader,
-        openChatFilePicker: Onda.openChatFilePicker
+        openChatFilePicker: Onda.openChatFilePicker,
+        registerPipStateListener: Onda.registerPipStateListener,
+        closeActivePip: Onda.closeActivePip
     });
 })();

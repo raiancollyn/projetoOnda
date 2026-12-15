@@ -268,6 +268,19 @@ public partial class Room
                 }
             }
 
+            if (!_pipStateListenerReady && _dotNetRef is not null)
+            {
+                _pipStateListenerReady = true;
+                try
+                {
+                    await JS.InvokeVoidAsync("onda.registerPipStateListener", _dotNetRef);
+                }
+                catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+                {
+                    _pipStateListenerReady = false;
+                }
+            }
+
             await ReconcilePeersAsync();
             await SyncMediaElementsAsync();
         }
@@ -327,6 +340,7 @@ public partial class Room
         PresenceWatchdog.RestoreRequested -= HandlePresenceRestoreAsync;
         PresenceWatchdog.Detach();
         StopServerPresenceLoop();
+        StopScreenStatsLoop();
         _moderationClockCts?.Cancel();
         _moderationClockCts = null;
         Rooms.RoomChanged -= HandleRoomChanged;
@@ -344,6 +358,19 @@ public partial class Room
         await DisableRoomExitGuardAsync();
         await ReleaseWakeLockAsync();
         await StopPresenceHeartbeatAsync();
+
+        if (!preserveNativeCall)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("onda.closeActivePip");
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException
+                or InvalidOperationException or ObjectDisposedException or TaskCanceledException)
+            {
+                // O PiP pode já ter sido fechado pelo sistema.
+            }
+        }
 
         try
         {

@@ -73,17 +73,19 @@ dotnet run --launch-profile sfu
 - **Áudio da tela**: quando o navegador fornece a faixa, é publicada separadamente. O Firefox não captura áudio de tela; o app avisa no modal de qualidade e ao iniciar o compartilhamento.
 - **Volume individual**: sliders por participante para voz e áudio de tela, com mute; ao assistir à tela de outra pessoa, o volume e o mute do áudio da tela também ficam disponíveis no próprio palco.
 - **Qualidade do compartilhamento de tela**:
-  - presets **Fluida**, **Equilibrada**, **Nítida** e **Personalizada**;
+  - presets **Fluida**, **Jogo**, **Jogo HD**, **Equilibrada**, **Nítida** e **Personalizada**;
   - resolução (720p, 1080p, 1440p, 4K quando detectado);
   - taxa de quadros (15, 24, 30, 60 fps ou o máximo detectado);
   - bitrate (1 a 20 Mbps);
-  - codec preferido (Automático, VP8, VP9, H.264 ou AV1);
+  - codec preferido (Automático — detecta H.264 em hardware pela GPU e cai no padrão VP8/VP9 se não houver —, VP8, VP9, H.264 ou AV1);
   - prioridade para texto/nitidez ou movimento/fluidez.
 - **Qualidade da câmera**: perfil separado, com resolução, FPS e bitrate próprios. Alterar a tela não muda a câmera.
 - **Detecção de limites**: a câmera informa `getCapabilities()` (resolução, FPS, lanterna e câmeras) depois da permissão; a tela usa uma estimativa antes da captura e os `getSettings()` reais depois que o usuário escolhe a fonte. As opções são filtradas pelo máximo detectado, com fallback quando o navegador não expõe as capacidades.
 - **Chat em tempo real**: histórico persistido em SQLite, mensagens de sistema, badge de não lidas, Enter para enviar e Shift+Enter para quebrar linha.
 - **Arquivos no chat**: envio de qualquer tipo de arquivo até **1 GB por arquivo**, com prévia de imagens, download autenticado e limite de 5 GB/50 arquivos por sala. O arquivo fica no disco fora do SQLite e é apagado junto com a sala (mesma janela de 30 minutos).
 - **Reações e mão levantada**: reações rápidas com animação e anúncio para leitor de tela; a mão levantada aparece no painel de pessoas e no dock.
+- **Prévia local e economia de processamento**: ao compartilhar tela, o palco mostra "Você está transmitindo sua tela" com botão **Mostrar transmissão** (a prévia só é renderizada se você pedir); vídeos do palco pausam com a aba/janela oculta ou minimizada e enquanto o PiP está ativo; miniaturas recebem camada menor de vídeo.
+- **Diagnóstico da transmissão**: para quem compartilha tela, o palco mostra resolução, FPS, bitrate, codec e se o encoder está limitado por CPU ou banda.
 - **Qualidade da conexão**: cada participante reporta excelente/boa/ruim a partir dos eventos do LiveKit ou das estatísticas WebRTC no mesh, com indicador no painel de pessoas.
 - **Controles do administrador**: bloquear a entrada de novas pessoas e silenciar todos os microfones, pelo menu ou pelas configurações da sala.
 - **Acessibilidade**: `aria-live` para entradas, saídas, mãos e anúncios; foco preso nos diálogos; atalhos `M` (microfone), `V` (câmera), `C` (chat) e `H` (mão) fora de campos de texto; `prefers-reduced-motion` respeitado.
@@ -129,6 +131,8 @@ Abra o botão **Qualidade** no cabeçalho da sala. As preferências ficam no nav
 | Preset | Captura | Bitrate | Indicado para |
 |---|---:|---:|---|
 | Fluida | 720p · 60 fps | 4 Mbps | Vídeo, animações e movimento |
+| Jogo | 720p · 60 fps | 8 Mbps | Jogos e movimento (H.264 em hardware) |
+| Jogo HD | 1080p · 60 fps | 12 Mbps | Jogos em 1080p (H.264 em hardware) |
 | Equilibrada | 1080p · 30 fps | 5 Mbps | Uso geral |
 | Nítida | 1440p · 30 fps | 9 Mbps | Texto, código e detalhes |
 | Personalizada | escolha livre | 1–20 Mbps | Ajuste fino |
