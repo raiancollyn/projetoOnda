@@ -12,6 +12,6 @@
     "lighthouse:assert": "lhci assert"
   },
   "devDependencies": {
-    "@lhci/cli": "0.17.0"
+    "@lhci/cli": "0.18.0"
   }
 }
